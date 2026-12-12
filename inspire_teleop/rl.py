@@ -3,8 +3,10 @@ progress and the runs it has written.
 
 Unlike imitation learning (`training.py`, ACT on recorded demonstrations), this needs no
 demonstrations: the policy learns the can handover by trial and error in thousands of
-simulated twins on the graphics card (MuJoCo Warp). It sees where the can is, which only the
-simulation knows, so it does not run on the physical hand.
+simulated twins on the graphics card (MuJoCo Warp). A policy trained with `--hand-only` sees
+only what the physical hand measures plus when the scene camera saw the object in the palm,
+and is exported as best.npz for the hand (`grasp_policy.py`); the others also see where the
+can is, which only the simulation knows.
 """
 
 from __future__ import annotations
@@ -15,6 +17,10 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
+
+from .grasp_policy import HAND_OBS
+from .policy import Model
 from .training import LEARNING, data_dir
 
 RL_SCRIPT = LEARNING / "train_grasp.py"
@@ -30,10 +36,12 @@ def runs_dir() -> Path:
     return data_dir() / "rl"
 
 
-def train_command(uv: str, steps: int) -> list[str]:
+def train_command(uv: str, steps: int, hand_only: bool = False) -> list[str]:
     """Training keeps the computer awake where systemd can: a suspend while the GPU is busy
     ended in a GPU fault that needed a reboot (docs/twin.md)."""
     command = [uv, "run", str(RL_SCRIPT), "--steps", str(steps)]
+    if hand_only:
+        command.append("--hand-only")
     inhibit = shutil.which("systemd-inhibit")
     if inhibit:
         command = [
@@ -124,3 +132,32 @@ def find_runs(root: Path | None = None) -> list[RLRun]:
     root = root or runs_dir()
     folders = sorted(root.glob("grasp_*"), reverse=True) if root.is_dir() else []
     return [load_run(f) for f in folders if (f / "policy.pt").exists()]
+
+
+HAND_TRIALS = "hand_trials.csv"
+SCRIPTED = "scripted_pinch"
+
+
+def runs_on_hand(path: Path) -> bool:
+    """Whether the exported policy needs only what the physical hand has."""
+    try:
+        with np.load(path / "best.npz") as f:
+            return set(f["inputs"].tolist()) <= set(HAND_OBS)
+    except OSError, KeyError, ValueError:
+        return False
+
+
+def hand_models(root: Path | None = None) -> list[Model]:
+    """What can grasp on the physical hand: hand-only runs, newest first, then the scripted
+    pinch to compare with. Tries are recorded in the run's folder."""
+    root = root or runs_dir()
+    models = [
+        Model(run.path / "best.npz", run.label, 0, run.path / HAND_TRIALS)
+        for run in find_runs(root)
+        if runs_on_hand(run.path)
+    ]
+    scripted = root / SCRIPTED
+    models.append(
+        Model(scripted / "none", "Scripted pinch (no learning)", 0, scripted / HAND_TRIALS)
+    )
+    return models

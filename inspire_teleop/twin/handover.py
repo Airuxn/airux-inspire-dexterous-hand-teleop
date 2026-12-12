@@ -431,12 +431,15 @@ class TaskConfig:
     # thumb_rotate stays at the ready angle, opposite the index finger; the policy's sixth
     # action is ignored (in the first ready-pose trial it turned the thumb out to about 438)
     lock_rotate: bool = True
-    # Until the can lies in the palm (the holder's approach has ended), the fingers and the
-    # thumb bend stay in the ready pose whatever the policy sends: a finger that closes early
-    # blocks the can on its way in.
-    open_until_arrival: bool = True
+    # On the physical hand a camera tells when the can lies in the palm. It sees that some
+    # time after the holder's approach has ended (`seen`, seconds after arrival; not measured
+    # yet). Until then the fingers and the thumb bend stay in the ready pose whatever the
+    # policy sends: a finger that closes early blocks the can on its way in.
+    seen_delay: tuple[float, float] = (0.1, 0.5)
+    open_until_seen: bool = True
     # The hand grips between thumb and index; little, ring and middle only add grip and stay
-    # open until thumb and index hold the can (`pinched`).
+    # open until thumb and index both read contact (`pinched`), which the physical hand can
+    # tell from its force sensors.
     others_after_pinch: bool = True
 
 
@@ -452,6 +455,7 @@ class Episode:
     friction: float
     arrive: float
     release: float
+    seen: float  # when the camera reports the can in the palm
 
 
 def sample_episode(config: TaskConfig, rng: np.random.Generator) -> Episode:
@@ -469,27 +473,21 @@ def sample_episode(config: TaskConfig, rng: np.random.Generator) -> Episode:
         r.uniform(*c.grams_scale),
         r.uniform(*c.friction),
     )
-    return Episode(
-        pos,
-        quat,
-        approach,
-        stall_scale,
-        grams_scale,
-        friction,
-        r.uniform(*c.arrive),
-        r.uniform(*c.release),
-    )
+    arrive, release = r.uniform(*c.arrive), r.uniform(*c.release)
+    seen = arrive + r.uniform(*c.seen_delay)
+    return Episode(pos, quat, approach, stall_scale, grams_scale, friction, arrive, release, seen)
 
 
 # (thumb rotate, closing speed): grips tried to decide whether a sampled handover can be
-# grasped at all. The hand waits in the ready pose until 0.2 s after arrival, then index and
-# thumb close (the pinch); once they hold the can, the other fingers close too.
+# grasped at all. The hand waits in the ready pose until the can is seen in the palm, then
+# index and thumb close (the pinch); once they hold the can, the other fingers close too.
 FEASIBILITY_GRIPS = ((36, 1000), (36, 300), (36, 600))
+# observation entries the physical hand has: its readings and targets, and the camera's signal
+HAND_OBS = (*range(18), 34, 35)
 
 
 def scripted_targets(task: HandoverTask, pre_rotate: float) -> list[float]:
-    s = task.sim
-    if s.time < s.arrive + 0.2:
+    if task.sim.time < task.seen:
         return [*task.config.ready[:5], pre_rotate]
     others = 0.0 if task.pinched else 1000.0
     return [others, others, others, 0.0, 0.0, pre_rotate]
@@ -520,13 +518,15 @@ def feasible(task: HandoverTask, seed: int) -> bool:
 class HandoverTask:
     """Episode: the can is handed over, the holder lets go, the hand must keep it gently.
 
-    Observation (34): angles / 1000, forces / 1000 g, previous targets / 1000 (what the
+    Observation (36): angles / 1000, forces / 1000 g, previous targets / 1000 (what the
     physical hand reports), then what the simulation knows about the can: its position
     relative to the palm (dm), its axis, its velocity (m/s), each pad's distance to it
-    (/ 5 cm), whether the holder has let go, and the time / `seconds`. Action (6): targets in
-    [-1, 1], mapped to 0..1000; thumb_rotate stays at the ready angle (`lock_rotate`), the hand
-    stays in the ready pose until the can has arrived (`open_until_arrival`) and little, ring
-    and middle until thumb and index hold it (`others_after_pinch`). Reward per step: after
+    (/ 5 cm), whether the holder has let go, and the time / `seconds`; last, what a camera
+    reports: whether the can has been seen in the palm and the time since / `seconds`.
+    `HAND_OBS` picks what the physical hand has. Action (6): targets in [-1, 1], mapped to
+    0..1000; thumb_rotate stays at the ready angle (`lock_rotate`), the hand stays in the
+    ready pose until the can is seen (`open_until_seen`) and little, ring and middle until
+    thumb and index read contact (`others_after_pinch`). Reward per step: after
     the can's arrival `reach_reward` × the pads' mean closeness and `grasp_reward` × the share
     of grasp parts met; +1 while the released can stays within
     `drop_limit` in a grasp, minus `force_penalty` per 1000 g and
@@ -534,7 +534,7 @@ class HandoverTask:
     episode.
     """
 
-    OBS_SIZE = 3 * NUM_DOF + 3 + 3 + 3 + 5 + 2
+    OBS_SIZE = 3 * NUM_DOF + 3 + 3 + 3 + 5 + 2 + 2
     ACTION_SIZE = NUM_DOF
 
     def __init__(self, config: TaskConfig | None = None, seed: int | None = None) -> None:
@@ -543,6 +543,7 @@ class HandoverTask:
         self.rng = np.random.default_rng(seed)
         self._targets = np.array(self.config.ready, float)
         self._release_t = np.inf
+        self.seen = np.inf
         self._touched_early = False
         self.pinched = False
         self._palm = self.sim.model.body("palm").id
@@ -556,6 +557,7 @@ class HandoverTask:
         self.sim.model.geom_friction[self.sim._can_geom, 0] = e.friction
         self.sim.reset(e.pos, e.quat, approach=e.approach, arrive=e.arrive, start=self.config.ready)
         self._release_t = e.release
+        self.seen = e.seen
         self._targets = np.array(self.config.ready, float)
         self.peak = 0.0
         self._touched_early = False
@@ -574,7 +576,9 @@ class HandoverTask:
                 [float(s.released_at is not None), s.time / self.config.seconds],
             ]
         )
-        return np.concatenate([hand, can]).astype(np.float32)
+        since = max(0.0, s.time - self.seen) / self.config.seconds
+        camera = [float(s.time >= self.seen), since]
+        return np.concatenate([hand, can, camera]).astype(np.float32)
 
     def step(self, action: npt.ArrayLike) -> tuple[np.ndarray, float, bool, bool, dict]:
         c, s = self.config, self.sim
@@ -582,7 +586,7 @@ class HandoverTask:
         self._targets = (np.clip(np.asarray(action, float), -1, 1) + 1) * 500.0
         if c.lock_rotate:
             self._targets[5] = c.ready[5]
-        if c.open_until_arrival and s.time < s.arrive:
+        if c.open_until_seen and s.time < self.seen:
             self._targets[:5] = c.ready[:5]
         if c.others_after_pinch and not self.pinched:
             self._targets[:3] = c.ready[:3]
@@ -597,7 +601,7 @@ class HandoverTask:
         if s.time < s.arrive:
             self._touched_early |= bool(touching[BENDING].any())
         under = s.thumb_under()
-        self.pinched |= bool(touching[3] and touching[4]) and under
+        self.pinched |= bool(touching[3] and touching[4])
         bent, rotated = s.angles[4] < c.thumb_bent, s.angles[5] < c.thumb_in
         thumb = bool(touching[4]) and bent and rotated and under
         grasp = thumb and bool(touching[3]) and int(touching[:4].sum()) >= c.grasp_fingers

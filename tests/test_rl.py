@@ -39,6 +39,7 @@ def test_the_training_keeps_the_computer_awake_where_it_can(monkeypatch):
     assert command[-5:] == ["uv", "run", str(rl.RL_SCRIPT), "--steps", "5000000"]
     monkeypatch.setattr(rl.shutil, "which", lambda name: None)
     assert rl.train_command("uv", 5)[0] == "uv"
+    assert rl.train_command("uv", 5, hand_only=True)[-1] == "--hand-only"
     assert rl.watch_command("uv", Path("p.pt"))[-2:] == ["--watch", "p.pt"]
     assert rl.RL_SCRIPT.exists()
 

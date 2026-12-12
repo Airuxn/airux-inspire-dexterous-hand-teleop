@@ -101,15 +101,18 @@ details are in [docs/hardware.md](docs/hardware.md).
 uv run inspire-teleop app
 ```
 
-The sidebar walks through seven steps:
+The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens steps 6–8 and
+*Reinforcement Learning* opens steps 9–10, each in a window of its own:
 
 1. **Connect the hand.** The CH340 adapter is preselected; tick *Simulated hand* to try
    everything without hardware. With the `sim` extra installed, the simulated hand is the
    MuJoCo digital twin and a 3D view of the hand appears next to the camera (see
    [Digital twin](#digital-twin)). If the USB cable or the power drops, the hand holds its
    pose and the app shows *Connection lost*; connect again once it is back.
-2. **Camera.** Starts automatically and shows which hand is tracked. The app remembers the
-   tracking and the scene camera by name, so a reboot that renumbers them changes nothing.
+2. **Cameras.** The tracking camera starts automatically and shows which hand is tracked.
+   The scene camera, a second camera aimed at the robot hand, is started here for imitation
+   and reinforcement learning. The app remembers both by name, so a reboot that renumbers
+   them changes nothing.
 3. **Test the hand.** One button: clears error flags, moves each finger in turn (slow, low
    force), then zeroes the force sensors (the hand moves by itself for about 15 s) and reports
    the error flags. Tick *Advanced* to measure the step response.
@@ -132,9 +135,8 @@ The sidebar walks through seven steps:
    the twin predicts the actuator should be by now; when one stays behind that, its bar turns
    red and the status line names it ([predicted versus measured](#how-it-works)).
 6. **Record demonstrations** (steps 6–8 are imitation learning: the hand learns to copy
-   you). Pick the second camera (aimed at the robot hand and the
-   object, not at you), start it, describe the task (for example *pick up the Red Bull
-   can*) and press *Start episode* while teleoperating. Perform the task, then press *Save:
+   you). With the scene camera running (step 2; aimed at the robot hand and the object, not
+   at you), describe the task (for example *pick up the Red Bull can*) and press *Start episode* while teleoperating. Perform the task, then press *Save:
    success*, *Save: failed* or *Discard*. Each episode is a folder in
    `~/.local/share/inspire-hand-teleop/demos/` (`$XDG_DATA_HOME` when set); *Folder…* picks
    another one, for example on a disk that is backed up, and the app remembers it (see
@@ -156,9 +158,18 @@ The sidebar walks through seven steps:
    the MuJoCo twin, without demonstrations). Set the number of steps and press *Train in
    simulation*: the can handover trains on the graphics card in thousands of twins at once,
    with the computer kept awake, and the app shows each test on new handovers as a curve.
-   *Watch in the twin* plays a run in the MuJoCo viewer. The policy uses where the can is,
-   which only the simulation knows, so it does not run on the real hand yet (see
+   *Watch in the twin* plays a run in the MuJoCo viewer. With *For the real hand* ticked
+   (the default) the policy sees only what the hand measures plus when the scene camera saw
+   the object in the palm, and is saved as `best.npz` for step 10; otherwise it also uses
+   where the can is, which only the simulation knows (see
    [Training on the GPU](docs/twin.md#training-on-the-gpu)).
+10. **Run a policy.** Fix the scene camera so it films the palm from the front, pick a
+    policy from step 9 or the scripted pinch, and press *Run policy*. The hand opens to
+    the ready pose and the camera pictures the empty palm; lay the object in the palm and
+    once it lies still, the hand grasps: thumb and index first, the other fingers after the
+    pinch. *Try: success* or *Try: failed* records the result in `hand_trials.csv` next to
+    the run and opens the hand for the next try. Every try is filmed with the camera's
+    readings per frame under `hand_tries/`, to tune when the palm counts as occupied.
 
 ### Command line
 
@@ -401,7 +412,12 @@ inspire_teleop/
                  splitting a recording into one episode per grasp
   training.py    export and training commands for the app and the CLI, progress parsing
   policy.py      runs a trained policy on the hand, counts successful tries
-  learning/      LeRobot export, training and policy scripts, run in their own environment
+  rl.py          reinforcement learning commands for the app, progress parsing, runs
+  grasp_policy.py  runs an RL grasp policy (best.npz, numpy only) or the scripted pinch on
+                 the hand, filming each try
+  palm_watch.py  tells from the scene camera when an object lies still in the palm
+  learning/      LeRobot export, ACT and RL training and policy scripts, run in their own
+                 environment
   grasp.py       contact and grasp detection from the force sensors
   session.py     camera -> tracking -> retargeting -> hand pipeline
   calibration_flow.py  guided calibration steps of the app
@@ -505,8 +521,12 @@ for dependency and GitHub Actions updates.
 - [x] RL grasping in simulation: the can handover trains on the GPU as a pinch from a ready
       pose; after 5 million steps the policy holds 83 of 87 test handovers (80 on the CPU
       twin), dropping none ([details](docs/twin.md#training-on-the-gpu))
-- [ ] RL grasp on the physical hand: a policy that works from the hand's own readings and a
-      signal that the can is in the palm
+- [x] RL policy for the physical hand: it sees only the hand's readings and a camera signal
+      that the can lies in the palm, and holds 85 of 91 test handovers on the CPU twin; the
+      app runs it on the hand, the scene camera watching the palm
+      ([details](docs/twin.md#running-on-the-hand))
+- [ ] RL grasp tested on the physical hand: palm detection measured and tuned, success rate
+      against the scripted pinch
 - [ ] Fine-tune and polish the whole app (not started)
 
 ---

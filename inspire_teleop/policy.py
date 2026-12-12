@@ -42,6 +42,7 @@ class Model:
     path: Path  # the pretrained_model folder
     run: str  # the training run's folder name
     steps: int  # training steps, 0 when unknown
+    results: Path | None = None  # where tries are recorded; default next to the training run
 
     @property
     def label(self) -> str:
@@ -49,7 +50,7 @@ class Model:
 
     @property
     def evaluation(self) -> Path:
-        return self.path.parents[2] / EVALUATION_FILE
+        return self.results or self.path.parents[2] / EVALUATION_FILE
 
 
 def find_models(root: Path | None = None) -> list[Model]:

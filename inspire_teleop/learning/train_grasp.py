@@ -13,15 +13,18 @@
     uv run inspire_teleop/learning/train_grasp.py --steps 100000000
     uv run inspire_teleop/learning/train_grasp.py --evaluate <run>/policy.pt  # GPU and CPU twin
     uv run inspire_teleop/learning/train_grasp.py --watch <run>/policy.pt     # MuJoCo viewer
+    uv run inspire_teleop/learning/train_grasp.py --export <run>/best.pt     # best.npz
 
-The app's step 9 runs it the same way.
+The app's step 9 runs it the same way. With `--hand-only` the policy sees only what the
+physical hand has (`HAND_OBS`: its readings and targets, and the camera's signal); its best
+test is also written as best.npz, which the app's step 10 runs on the hand.
 
 Handovers come from the same seeds as train_handover.py. A GPU pass with the scripted grips
 (`scripted_outcomes`) decides which can be held and in which finger pose (the episode's target
 grasp); it is cached in grasp_targets.json while the task stays the same.
 
 PPO with an asymmetric critic (it also sees the arrival and release times, the randomised
-physics and the target grasp; the policy sees only HandoverTask's 34 values), running
+physics and the target grasp; the policy sees only HandoverTask's 36 values or fewer), running
 normalisation of both observations and of the reward, and a curriculum: for the first
 `--curriculum` share of training the holder lets go gradually (its pull after release goes
 from full to none) and the drop penalty is phased in. Evaluation always runs the real task
@@ -30,7 +33,7 @@ iterations, and at the end also on the CPU twin (1 ms, HandoverTask). `--watch` 
 policy on the CPU twin in real time, one evaluation handover after the other.
 
 Writes ~/.local/share/inspire-hand-teleop/rl/grasp_<time>/ (or under $XDG_DATA_HOME) with
-policy.pt, best.pt, progress.json and evaluation.json.
+policy.pt, best.pt, best.npz, progress.json and evaluation.json.
 """
 
 from __future__ import annotations
@@ -55,7 +58,12 @@ from torch import nn  # noqa: E402
 
 from inspire_teleop.twin import batch, handover  # noqa: E402
 from inspire_teleop.twin.batch_task import BatchTask, GraspConfig, scripted_outcomes  # noqa: E402
-from inspire_teleop.twin.handover import FEASIBILITY_GRIPS, HandoverTask, TaskConfig  # noqa: E402
+from inspire_teleop.twin.handover import (  # noqa: E402
+    FEASIBILITY_GRIPS,
+    HAND_OBS,
+    HandoverTask,
+    TaskConfig,
+)
 
 RUNS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
 RUNS = RUNS / "inspire-hand-teleop" / "rl"
@@ -108,6 +116,9 @@ def grasp_targets(train: int, evaluation: int, worlds: int) -> dict:
 class Normalizer(nn.Module):
     """Running mean and variance (parallel update), applied as (x - mean) / std, clipped."""
 
+    mean: torch.Tensor
+    var: torch.Tensor
+
     def __init__(self, size: int, clip: float = 5.0) -> None:
         super().__init__()
         self.register_buffer("mean", torch.zeros(size))
@@ -139,17 +150,55 @@ def mlp(inputs: int, outputs: int, hidden=(256, 256, 128)) -> nn.Sequential:
     return nn.Sequential(*layers)
 
 
-class Policy(nn.Module):
-    """What runs on the hand: normalised HandoverTask observation -> mean action."""
+OLD_OBS = tuple(range(34))  # what 0.16.0 policies see: everything but the camera signal
+FULL_OBS = tuple(range(HandoverTask.OBS_SIZE))
 
-    def __init__(self) -> None:
+
+class Policy(nn.Module):
+    """Normalised HandoverTask observation entries `inputs` -> mean action. With `HAND_OBS`
+    it needs only what the physical hand has."""
+
+    inputs: torch.Tensor
+
+    def __init__(self, inputs: tuple[int, ...] = FULL_OBS) -> None:
         super().__init__()
-        self.norm = Normalizer(HandoverTask.OBS_SIZE)
-        self.net = mlp(HandoverTask.OBS_SIZE, HandoverTask.ACTION_SIZE)
+        self.register_buffer("inputs", torch.tensor(inputs))
+        self.norm = Normalizer(len(inputs))
+        self.net = mlp(len(inputs), HandoverTask.ACTION_SIZE)
         self.log_std = nn.Parameter(torch.full((HandoverTask.ACTION_SIZE,), -1.0))
 
     def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        return self.net(self.norm(obs))
+        return self.net(self.norm(obs[..., self.inputs]))
+
+
+def export_numpy(policy: Policy, path: Path) -> None:
+    """The policy as plain arrays for the app (`inspire_teleop.grasp_policy`), which runs it
+    without torch."""
+    config = TaskConfig()
+    linear = [m for m in policy.net if isinstance(m, nn.Linear)]
+    arrays = {
+        "inputs": policy.inputs.cpu().numpy(),
+        "mean": policy.norm.mean.cpu().numpy(),
+        "var": policy.norm.var.cpu().numpy(),
+        "clip": np.array(policy.norm.clip),
+        "seconds": np.array(config.seconds),
+        # the longest time since the camera's signal that training saw
+        "since_max": np.array(
+            (config.seconds - config.arrive[0] - config.seen_delay[0]) / config.seconds
+        ),
+    }
+    for i, layer in enumerate(linear):
+        arrays[f"w{i}"] = layer.weight.detach().cpu().numpy()
+        arrays[f"b{i}"] = layer.bias.detach().cpu().numpy()
+    np.savez(path, **arrays)
+
+
+def load_policy(path: Path, device: str = "cpu") -> Policy:
+    state = torch.load(path, map_location=device)["policy"]
+    inputs = state.setdefault("inputs", torch.tensor(OLD_OBS))
+    policy = Policy(tuple(inputs.tolist())).to(device)
+    policy.load_state_dict(state)
+    return policy
 
 
 class Critic(nn.Module):
@@ -213,7 +262,7 @@ def evaluate_gpu(policy: Policy, task: BatchTask, seeds: list[int]) -> dict:
 @torch.no_grad()
 def evaluate_cpu(policy: Policy, seeds: list[int]) -> dict:
     """The same policy on the CPU twin (1 ms, float64, HandoverTask)."""
-    cpu = Policy()
+    cpu = Policy(tuple(policy.inputs.tolist()))
     cpu.load_state_dict(policy.state_dict())
     task = HandoverTask()
     held, dropped = [], []
@@ -258,7 +307,8 @@ def train(args: argparse.Namespace) -> None:
     n = args.worlds
     task = BatchTask(n, grasp=grasp)
     eval_task = BatchTask(min(len(eval_seeds), 256), grasp=grasp)
-    policy, critic = Policy().to(DEVICE), Critic().to(DEVICE)
+    inputs = HAND_OBS if args.hand_only else FULL_OBS
+    policy, critic = Policy(inputs).to(DEVICE), Critic().to(DEVICE)
     params = [*policy.net.parameters(), policy.log_std, *critic.net.parameters()]
     optim = torch.optim.Adam(params, lr=args.lr)
     lr = args.lr
@@ -285,7 +335,7 @@ def train(args: argparse.Namespace) -> None:
         success = torch.zeros(n, dtype=torch.bool, device=DEVICE)
         with torch.no_grad():
             for _ in range(T):
-                policy.norm.update(obs[alive.bool()])
+                policy.norm.update(obs[alive.bool()][:, policy.inputs])
                 critic.norm.update(torch.cat([obs, priv], -1)[alive.bool()])
                 mean = policy(obs)
                 std = policy.log_std.exp()
@@ -370,6 +420,7 @@ def train(args: argparse.Namespace) -> None:
             if row["eval"]["success_rate"] >= best and drop_scale >= 1.0:
                 best = row["eval"]["success_rate"]
                 torch.save({"policy": policy.state_dict()}, run / "best.pt")
+                export_numpy(policy, run / "best.npz")
             torch.save(
                 {"policy": policy.state_dict(), "critic": critic.state_dict()}, run / "policy.pt"
             )
@@ -398,8 +449,7 @@ def watch(path: Path) -> None:
     """Play the policy on the CPU twin in the MuJoCo viewer, in real time, until it is closed."""
     import mujoco.viewer
 
-    policy = Policy()
-    policy.load_state_dict(torch.load(path, map_location="cpu")["policy"])
+    policy = load_policy(path)
     seeds = list(range(EVAL_FROM, EVAL_FROM + 130))
     if TARGETS_FILE.exists():
         seeds = json.loads(TARGETS_FILE.read_text())["eval"]["seeds"]
@@ -440,15 +490,23 @@ def main() -> None:
     p.add_argument("--kl", type=float, default=0.01)
     p.add_argument("--vf-coef", type=float, default=1.0)
     p.add_argument("--ent-coef", type=float, default=0.0)
+    p.add_argument(
+        "--hand-only",
+        action="store_true",
+        help="the policy sees only what the physical hand has (HAND_OBS)",
+    )
     p.add_argument("--evaluate", type=Path)
     p.add_argument("--watch", type=Path)
+    p.add_argument("--export", type=Path, help="write <policy>.npz for the app")
     args = p.parse_args()
+    if args.export:
+        export_numpy(load_policy(args.export), args.export.with_suffix(".npz"))
+        return
     if args.watch:
         watch(args.watch)
         return
     if args.evaluate:
-        policy = Policy().to(DEVICE)
-        policy.load_state_dict(torch.load(args.evaluate, map_location=DEVICE)["policy"])
+        policy = load_policy(args.evaluate, DEVICE)
         targets = grasp_targets(args.handovers, args.eval_handovers, args.worlds)
         seeds = targets["eval"]["seeds"]
         result = {"gpu": evaluate_gpu(policy, BatchTask(min(len(seeds), 256)), seeds)}

@@ -1,8 +1,8 @@
 """The handover task on `BatchHandover`: one synchronised episode in every world.
 
-The policy sees the same 34 values as `HandoverTask` (so a policy trained here also runs on
-the CPU twin and its observation layout stays the same); the critic also sees what the
-simulation knows and the hand does not (`PRIVILEGED_SIZE` more values).
+The observation is the same 36 values as `HandoverTask`'s (so a policy trained here also runs
+on the CPU twin); the critic also sees what the simulation knows and the hand does not
+(`PRIVILEGED_SIZE` more values).
 
 On top of `HandoverTask`'s reward, each episode has a target grasp: the finger angles in
 which one of the scripted grips held this handover's can (`scripted_outcomes`). After the
@@ -63,6 +63,7 @@ class BatchTask:
         self.targets = torch.full((n, NUM_DOF), 1000.0, **f32)
         self.pose = torch.zeros((n, NUM_DOF), **f32)
         self.release_t = torch.zeros(n, **f32)
+        self.seen = torch.zeros(n, **f32)
         self.scales = torch.zeros((n, 3), **f32)
         self.dropped = torch.zeros(n, dtype=torch.bool, device=device)
         self.touched_early = torch.zeros(n, dtype=torch.bool, device=device)
@@ -100,6 +101,7 @@ class BatchTask:
         )
         self.scales = scales
         self.release_t = t([e.release for e in eps])
+        self.seen = t([e.seen for e in eps])
         self.targets[:] = torch.tensor(c.ready, device=self.device)
         self.touched_early.zero_()
         self.pinched.zero_()
@@ -111,7 +113,7 @@ class BatchTask:
         return self.observe()
 
     def observe(self) -> tuple[Any, Any]:
-        """(policy observation (n, 34) as `HandoverTask._obs`, privileged extras (n, 19))."""
+        """(observation (n, 36) as `HandoverTask._obs`, privileged extras (n, 19))."""
         torch, s, c = self._torch, self.sim, self.config
         palm = s.xpos[:, s.palm]
         t = s.time.float()
@@ -126,6 +128,8 @@ class BatchTask:
                 s.pad_distances() / 0.05,
                 s.released.float()[:, None],
                 (t / c.seconds)[:, None],
+                (t >= self.seen).float()[:, None],
+                ((t - self.seen).clamp_min(0) / c.seconds)[:, None],
             ],
             -1,
         )
@@ -153,8 +157,8 @@ class BatchTask:
         self.targets = (action.clamp(-1, 1) + 1) * 500.0
         if c.lock_rotate:
             self.targets[:, 5] = c.ready[5]
-        if c.open_until_arrival:
-            coming = (s.time.float() < s.arrive)[:, None]
+        if c.open_until_seen:
+            coming = (s.time.float() < self.seen)[:, None]
             ready = torch.tensor(c.ready[:5], device=self.device)
             self.targets[:, :5] = torch.where(coming, ready, self.targets[:, :5])
         if c.others_after_pinch:
@@ -173,7 +177,7 @@ class BatchTask:
         bent = angles[:, 4] < c.thumb_bent
         rotated = angles[:, 5] < c.thumb_in
         under = s.thumb_under()
-        self.pinched |= touching[:, 3] & touching[:, 4] & under
+        self.pinched |= touching[:, 3] & touching[:, 4]
         thumb = touching[:, 4] & bent & rotated & under
         grasp = thumb & touching[:, 3] & (touching[:, :4].sum(1) >= c.grasp_fingers)
         dropped = s.drop > c.drop_limit
@@ -213,7 +217,7 @@ class BatchTask:
 def scripted_actions(task: BatchTask, pre_rotate: float) -> Any:
     """`handover.scripted_targets` for every world, as actions in [-1, 1]."""
     torch, s = task._torch, task.sim
-    waiting = (s.time.float() < s.arrive + 0.2)[:, None]
+    waiting = (s.time.float() < task.seen)[:, None]
     ready = torch.tensor([*task.config.ready[:5], pre_rotate], device=task.device)
     pinch = torch.tensor([1000.0] * 3 + [0.0, 0.0, pre_rotate], device=task.device)
     closed = torch.tensor([0.0] * 5 + [pre_rotate], device=task.device)

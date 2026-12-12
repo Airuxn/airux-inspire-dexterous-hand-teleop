@@ -234,10 +234,13 @@ the policy sends:
    which puts the thumb pad under the index finger, 112 mm from the index pad (the can is
    53 mm across). Turning the thumb in while the can came swept it along the can's axis until
    the thumb tip pushed on the end face.
-2. Nothing closes until the can lies in the palm (the holder's approach has ended). A policy
+2. Nothing closes until a camera would see the can lying in the palm (`seen`): on the
+   physical hand the scene camera tells this (see
+   [Running on the hand](#running-on-the-hand)), in the simulation it comes 0.1–0.5 s after
+   the holder's approach has ended (the real camera's delay is not measured yet). A policy
    asking to close from the first step keeps every finger at 991 or more until then.
-3. Thumb and index close. Little, ring and middle stay open until both hold the can with the
-   thumb under it (`pinched`); the scripted grip gets there a median 0.48 s after arrival.
+3. Thumb and index close. Little, ring and middle stay open until both read more than 150 g
+   (`pinched`), which the physical hand tells from its force sensors.
 4. The other fingers close for extra grip.
 
 thumb_rotate stays at 36 throughout (`lock_rotate`); in a trial without the lock the policy
@@ -258,11 +261,13 @@ torque and gram scale (±30 %) and the can's friction (0.5–1.0, not measured).
 to 60 mm above, the can hit the ready thumb in 45 of 130 handovers; from 40–90 mm above, in 19.
 A handover is used only when nothing on the ready hand touches the can before it arrives and
 one of three scripted pinch grips holds it (`feasible`: steps 1–4 above at speed 1000, 300 or
-600): 88 of 130 evaluation handovers on the CPU twin.
+600): 92 of 130 evaluation handovers on the CPU twin.
 
-The policy sees 34 values at 30 Hz: what the hand reports (angles, forces, its last targets),
-and what the simulation knows about the can (its position relative to the palm, axis and
-velocity, each finger pad's distance to it, whether it has been released, the time). A grasp
+The task observes 36 values at 30 Hz: what the hand reports (angles, forces, its last
+targets), what the simulation knows about the can (its position relative to the palm, axis
+and velocity, each finger pad's distance to it, whether it has been released, the time), and
+what the camera reports (whether the can has been seen in the palm, the time since). A policy
+for the physical hand sees only the first and the last group (`HAND_OBS`, 20 values). A grasp
 needs the thumb under the can, bent (below 900) and rotated in (below 400), the index finger
 and at least one other finger, each above 150 g. With the pinch first, the little finger
 often stays clear of a can the index already holds: requiring all four fingers, the
@@ -298,12 +303,12 @@ contact force readings rewritten in torch. Measured on an RTX 4070 Laptop (8 GB)
   400 feasible handovers on the GPU and 270 on the CPU; 40 handovers differ, against 12 between
   two GPU runs (float32 and atomic sums make the GPU runs not bit-identical).
 
-`inspire_teleop/twin/batch_task.py` is the training task on top of it. The policy sees the same
-34 values as `HandoverTask`, so a policy trained on the GPU is evaluated on the CPU twin too.
+`inspire_teleop/twin/batch_task.py` is the training task on top of it. It observes the same
+36 values as `HandoverTask`, so a policy trained on the GPU is evaluated on the CPU twin too.
 What the trainer adds:
 
 - **Target grasp per handover.** A GPU pass of the three scripted pinch grips decides which
-  handovers can be held (2427 of 4000 for training, 87 of 130 for evaluation; the CPU and GPU
+  handovers can be held (2427 of 4000 for training, 91 of 130 for evaluation; the CPU and GPU
   twins agree on 123 of the 130) and records the finger angles of the grip that held each one. After arrival the policy earns 0.4 × how close each
   bending actuator is to that angle, counted only while it presses on the can; how and when it
   gets there is its own choice.
@@ -323,8 +328,10 @@ What the trainer adds:
 
 ```bash
 uv run inspire_teleop/learning/train_grasp.py --steps 100000000  # 2048 worlds, ~13 h on the RTX 4070 Laptop
+uv run inspire_teleop/learning/train_grasp.py --steps 5000000 --hand-only  # for the physical hand
 uv run inspire_teleop/learning/train_grasp.py --evaluate <run>/policy.pt
 uv run inspire_teleop/learning/train_grasp.py --watch <run>/policy.pt     # MuJoCo viewer
+uv run inspire_teleop/learning/train_grasp.py --export <run>/best.pt     # best.npz for the app
 ```
 
 The app's step 9 (*Train in simulation · reinforcement learning*) runs the same training with
@@ -337,11 +344,36 @@ With the pinch from the ready pose, a 5-million-step run (28 iterations, 3330–
 95–98 % from 1.5 million on, with no drops after 1.5 million; at the end it holds 83 of 87
 on the GPU twin and 80 of 87 on the CPU twin, dropping none. With the 0.15.0 task, a
 5-million-step run held 19 %, and a long run stopped at 83 million steps held 88 % of 103
-handovers, with the thumb on the can's end face in 85 of its 86 holds.
+handovers, with the thumb on the can's end face in 85 of its 86 holds. That policy saw where
+the can is, which only the simulation knows, so it does not run on the physical hand.
 
-The policy sees where the can is, which only the simulation knows, so it does not run on the
-physical hand. A policy for the hand has to work from the hand's own readings and a signal
-that the can is in the palm.
+**For the physical hand** (`--hand-only`) the policy sees only the hand's readings and the
+camera's signal; the critic still sees everything. A 5-million-step run (camera signal and
+force-only `pinched` as above, 91 evaluation handovers, 25 minutes) held 64 % at 0.7 million
+steps with 9 % drops and 92–96 % from 1.5 million on, dropping none from 2.2 million on; at
+the end it holds 84 of 91 on the GPU twin and 85 of 91 on the CPU twin, dropping 1. The best
+test (96 % at 2.9 million) is written as `best.pt` and, as plain arrays, `best.npz`.
+
+## Running on the hand
+
+The app's step 10 (*Run a policy · reinforcement learning*) runs `best.npz` of a hand-only run,
+or the scripted pinch to compare with, on the physical hand (`inspire_teleop/grasp_policy.py`,
+numpy only). For every scene camera frame, 30 per second as in training:
+
+1. `PalmWatch` (`inspire_teleop/palm_watch.py`) compares the palm region of the frame with a
+   picture of the empty palm taken in the ready pose: once enough of it differs and the
+   picture has stopped changing for 0.3 s, the object is `seen`. Its thresholds are set by
+   hand and not measured on the hand yet.
+2. `GraspController` builds the 20 values of `HAND_OBS` from the hand's angles, forces and
+   last targets and the camera's signal, runs the policy, and enforces the same order as the
+   task: ready pose until `seen`, thumb_rotate at 36, little, ring and middle open until
+   index and thumb read more than 150 g.
+3. The targets go to the hand.
+
+After each try the hand returns to the ready pose and pictures the empty palm again. Every try
+is written to `hand_tries/<time>/try_NNN/` next to the run: `scene.avi` and `frames.csv` (the
+camera's readings, angles, forces and targets per frame), to measure how late and how
+reliably the camera sees the object.
 
 A system suspend while the GPU is in use ended in a GPU fault that needed a reboot (NVIDIA Xid
 31, twice); start long runs with `systemd-inhibit --what=sleep:idle:handle-lid-switch`.

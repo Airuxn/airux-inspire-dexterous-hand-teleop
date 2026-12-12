@@ -62,7 +62,15 @@ from .driver import (
 )
 from .latency import analyze
 from .policy import DEFAULT_ACTION_STEPS, Model, find_models, trial_counts
-from .rl import DEFAULT_RL_STEPS, RLProgress, RLRun, find_runs, train_command, watch_command
+from .rl import (
+    DEFAULT_RL_STEPS,
+    RLProgress,
+    RLRun,
+    find_runs,
+    hand_models,
+    train_command,
+    watch_command,
+)
 from .routines import SWEEP_SPEEDS, hand_check, step_sweep, write_step_csv
 from .session import CALIBRATION_SAMPLES, Snapshot, TeleopSession
 from .training import DEFAULT_STEPS, Progress, TrainingJob, find_uv, stop_tree, task_counts
@@ -254,6 +262,35 @@ def _dot(color: str) -> str:
 TRACKING_CAMERA, SCENE_CAMERA = "tracking_camera", "scene_camera"  # keys in settings.json
 
 
+class StepsWindow(QWidget):
+    """Steps that open from a button in the main window, in a window of their own."""
+
+    def __init__(self, parent: QWidget, title: str) -> None:
+        super().__init__(parent, Qt.WindowType.Window)
+        self.setWindowTitle(title)
+        self.panel = QWidget()
+        self.col = QVBoxLayout(self.panel)
+        self.col.setSpacing(10)
+        self.area = QScrollArea()
+        self.area.setWidget(self.panel)
+        self.area.setWidgetResizable(True)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.setFrameShape(QFrame.Shape.NoFrame)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.addWidget(self.area)
+
+    def finish(self) -> None:
+        self.col.addStretch()
+        scrollbar_w = self.area.verticalScrollBar().sizeHint().width()
+        self.resize(max(440, self.panel.sizeHint().width() + scrollbar_w + 24), 900)
+
+    def bring_up(self) -> None:
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+
 class MainWindow(QMainWindow):
     def __init__(self, calibration_path: Path, camera_index: int | None = None):
         """`camera_index` picks the tracking camera; None uses the one chosen last time."""
@@ -282,7 +319,10 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(33)
-        self.log("Welcome. Follow steps 1-5 on the right, top to bottom.")
+        self.log(
+            "Welcome. Follow steps 1-5 on the right, top to bottom; the buttons below them "
+            "open imitation and reinforcement learning."
+        )
         if self.session.calibration_warning:
             self.log(self.session.calibration_warning)
         self._toggle_camera()
@@ -365,7 +405,7 @@ class MainWindow(QMainWindow):
         col.addWidget(box)
 
         # 2. camera
-        box = QGroupBox("2  Camera")
+        box = QGroupBox("2  Cameras")
         grid = QGridLayout(box)
         self.camera_combo = QComboBox()
         self.camera_combo.setToolTip("The camera that films your hand; remembered by name.")
@@ -376,6 +416,16 @@ class MainWindow(QMainWindow):
         grid.addWidget(self.camera_combo, 0, 1)
         grid.addWidget(self.camera_btn, 1, 0, 1, 2)
         grid.addWidget(self.camera_status, 2, 0, 1, 2)
+        self.scene_combo = QComboBox()
+        self.scene_combo.setToolTip(
+            "A second camera that films the robot hand, for imitation and reinforcement "
+            "learning; teleoperation does not need it. Remembered by name."
+        )
+        self.scene_btn = QPushButton("Start scene camera")
+        self.scene_btn.clicked.connect(self._toggle_scene_camera)
+        grid.addWidget(QLabel("Scene camera"), 3, 0)
+        grid.addWidget(self.scene_combo, 3, 1)
+        grid.addWidget(self.scene_btn, 4, 0, 1, 2)
         col.addWidget(box)
 
         # 3. test
@@ -559,6 +609,22 @@ class MainWindow(QMainWindow):
         v.addWidget(self.log_check)
         col.addWidget(box)
 
+        self.il_window = StepsWindow(self, "Imitation learning · Inspire Hand Teleop")
+        self.rl_window = StepsWindow(self, "Reinforcement learning · Inspire Hand Teleop")
+        row = QHBoxLayout()
+        for text, window, tip in (
+            ("Imitation Learning", self.il_window, "Record demonstrations, train, run (6–8)."),
+            ("Reinforcement Learning", self.rl_window, "Train in the twin, grasp (9–10)."),
+        ):
+            b = QPushButton(text)
+            b.setMinimumHeight(44)
+            b.setStyleSheet("font-size:14px; font-weight:bold;")
+            b.setToolTip(tip)
+            b.clicked.connect(window.bring_up)
+            row.addWidget(b)
+        col.addLayout(row)
+        main_col, col = col, self.il_window.col
+
         col.addWidget(
             self._section(
                 "Imitation learning (steps 6–8)",
@@ -571,26 +637,19 @@ class MainWindow(QMainWindow):
         box = QGroupBox("6  Record demonstrations · imitation learning")
         v = QVBoxLayout(box)
         hint = QLabel(
-            "Aim a second camera at the robot hand and the object. An episode saves that "
-            "camera with the measured angles, forces and the commands sent to the hand, for "
-            "imitation learning. The webcam that tracks you is not saved."
+            "Aim the scene camera (step 2) at the robot hand and the object. An episode saves "
+            "that camera with the measured angles, forces and the commands sent to the hand. "
+            "The webcam that tracks you is not saved."
         )
         hint.setWordWrap(True)
         hint.setStyleSheet(f"color:{MUTED}")
         v.addWidget(hint)
         grid = QGridLayout()
-        self.scene_combo = QComboBox()
-        self.scene_combo.setToolTip("The camera that films the robot hand; remembered by name.")
-        self.scene_btn = QPushButton("Start scene camera")
-        self.scene_btn.clicked.connect(self._toggle_scene_camera)
-        grid.addWidget(QLabel("Scene camera"), 0, 0)
-        grid.addWidget(self.scene_combo, 0, 1)
-        grid.addWidget(self.scene_btn, 0, 2)
         self.task_edit = QLineEdit()
         self.task_edit.setPlaceholderText("e.g. pick up the Red Bull can")
         self.task_edit.setToolTip("Describes the episode; a policy can be trained per task.")
-        grid.addWidget(QLabel("Task"), 1, 0)
-        grid.addWidget(self.task_edit, 1, 1, 1, 2)
+        grid.addWidget(QLabel("Task"), 0, 0)
+        grid.addWidget(self.task_edit, 0, 1)
         v.addLayout(grid)
         self.scene_view = VideoView("Scene camera off", (320, 240))
         v.addWidget(self.scene_view)
@@ -741,10 +800,12 @@ class MainWindow(QMainWindow):
         v.addWidget(self.trials_label)
         col.addWidget(box)
         self._find_models()
+        self.il_window.finish()
+        col = self.rl_window.col
 
         col.addWidget(
             self._section(
-                "Reinforcement learning (step 9)",
+                "Reinforcement learning (steps 9–10)",
                 "The hand learns by trial and error in the simulation, without demonstrations: "
                 "the can is handed over in thousands of ways and a policy is rewarded for "
                 "grasping and holding it.",
@@ -758,8 +819,9 @@ class MainWindow(QMainWindow):
             "Trains the can handover in thousands of MuJoCo twins at once on the graphics "
             "card; 100 million steps take about 13 hours on an RTX 4070 Laptop, and the "
             "computer is kept awake meanwhile. About every 10 minutes the policy is tested on "
-            "handovers it never trained on. Not for the real hand yet: the policy uses where "
-            "the can is, which only the simulation knows. Needs an NVIDIA graphics card."
+            "handovers it never trained on. For the real hand, the policy may only use what "
+            "the hand measures; otherwise it also uses where the can is, which only the "
+            "simulation knows. Needs an NVIDIA graphics card."
         )
         hint.setWordWrap(True)
         hint.setStyleSheet(f"color:{MUTED}")
@@ -772,6 +834,13 @@ class MainWindow(QMainWindow):
         self.rl_steps.setToolTip("Simulated control steps in total, over all twins.")
         grid.addWidget(QLabel("Steps"), 0, 0)
         grid.addWidget(self.rl_steps, 0, 1)
+        self.rl_hand_only = QCheckBox("For the real hand (step 10)")
+        self.rl_hand_only.setChecked(True)
+        self.rl_hand_only.setToolTip(
+            "The policy sees only the finger angles and forces and when the scene camera saw "
+            "the object in the palm, like on the hand; the critic still sees everything."
+        )
+        grid.addWidget(self.rl_hand_only, 1, 0, 1, 2)
         v.addLayout(grid)
         row = QHBoxLayout()
         self.rl_btn = QPushButton("Train in simulation")
@@ -832,6 +901,59 @@ class MainWindow(QMainWindow):
         self.rl_tail: deque[str] = deque(maxlen=12)
         self._rl_stopping = False
         self._find_rl_runs()
+
+        # 10. run a policy on the hand
+        box = QGroupBox("10  Run a policy · reinforcement learning")
+        v = QVBoxLayout(box)
+        hint = QLabel(
+            "Fix the scene camera so it films the palm of the robot hand from the front. Run "
+            "opens the hand to the ready pose and pictures the empty palm: keep it clear. Lay "
+            "the object in the palm and let go; once it lies still, the hand grasps. Mark "
+            "each try; the hand opens and pictures the empty palm again. Every try is filmed "
+            "to tune when the camera counts the palm as occupied."
+        )
+        hint.setWordWrap(True)
+        hint.setStyleSheet(f"color:{MUTED}")
+        v.addWidget(hint)
+        grid = QGridLayout()
+        self.grasp_combo = QComboBox()
+        self.grasp_combo.setToolTip(
+            "Hand-only policies from step 9, or the scripted pinch to compare with."
+        )
+        self.grasp_combo.currentIndexChanged.connect(lambda _: self._count_grasp_trials())
+        refresh = QPushButton("↻")
+        refresh.setFixedWidth(32)
+        refresh.setToolTip("Look for new training runs.")
+        refresh.clicked.connect(self._find_grasp_models)
+        grid.addWidget(QLabel("Policy"), 0, 0)
+        grid.addWidget(self.grasp_combo, 0, 1)
+        grid.addWidget(refresh, 0, 2)
+        v.addLayout(grid)
+        self.rl_scene_view = VideoView("Scene camera off (step 2)", (320, 240))
+        v.addWidget(self.rl_scene_view)
+        self.grasp_btn = QPushButton("▶  Run policy")
+        self.grasp_btn.setMinimumHeight(40)
+        self.grasp_btn.clicked.connect(self._toggle_grasp)
+        v.addWidget(self.grasp_btn)
+        row = QHBoxLayout()
+        self.grasp_ok_btn = QPushButton("Try: success")
+        self.grasp_fail_btn = QPushButton("Try: failed")
+        for b, ok in ((self.grasp_ok_btn, True), (self.grasp_fail_btn, False)):
+            b.setToolTip("Saves the result; the hand opens for the next try.")
+            b.clicked.connect(lambda _=False, ok=ok: self._end_grasp_trial(ok))
+            row.addWidget(b)
+        v.addLayout(row)
+        self.rl_hand_status = QLabel()
+        self.rl_hand_status.setWordWrap(True)
+        v.addWidget(self.rl_hand_status)
+        self.grasp_trials = QLabel()
+        self.grasp_trials.setWordWrap(True)
+        self.grasp_trials.setStyleSheet(f"color:{MUTED}")
+        v.addWidget(self.grasp_trials)
+        col.addWidget(box)
+        self._find_grasp_models()
+        self.rl_window.finish()
+        col = main_col
 
         # status + log
         self.stats = QLabel()
@@ -1160,7 +1282,9 @@ class MainWindow(QMainWindow):
         self._rl_stopping = False
         self.log(f"Reinforcement learning in the twin: {steps:,} steps.")
         self.rl_proc = self._rl_process(
-            train_command(uv, steps), self._rl_output, self._rl_finished
+            train_command(uv, steps, self.rl_hand_only.isChecked()),
+            self._rl_output,
+            self._rl_finished,
         )
         self.rl_proc.errorOccurred.connect(self._rl_error)
         self._update_rl()
@@ -1189,6 +1313,7 @@ class MainWindow(QMainWindow):
         else:
             self.log("Training in simulation finished.")
         self._find_rl_runs()
+        self._find_grasp_models()
 
     def _rl_error(self, error: QProcess.ProcessError) -> None:
         if error != QProcess.ProcessError.FailedToStart or self.rl_proc is None:
@@ -1206,6 +1331,7 @@ class MainWindow(QMainWindow):
         self.rl_btn.setEnabled(not running)
         self.rl_stop_btn.setEnabled(running)
         self.rl_steps.setEnabled(not running)
+        self.rl_hand_only.setEnabled(not running)
         self.rl_watch_btn.setEnabled(
             self.rl_run_combo.currentData() is not None and self.rl_watch_proc is None
         )
@@ -1343,7 +1469,96 @@ class MainWindow(QMainWindow):
             self.log(f"Try saved as {'success' if success else 'failed'} in {path}")
             self._count_trials()
 
+    def _find_grasp_models(self) -> None:
+        current = self.grasp_combo.currentData()
+        self.grasp_combo.blockSignals(True)
+        self.grasp_combo.clear()
+        for model in hand_models():
+            self.grasp_combo.addItem(model.label, model)
+            if current is not None and model.path == current.path:
+                self.grasp_combo.setCurrentIndex(self.grasp_combo.count() - 1)
+        self.grasp_combo.blockSignals(False)
+        self._count_grasp_trials()
+
+    def _count_grasp_trials(self) -> None:
+        model: Model | None = self.grasp_combo.currentData()
+        if model is None:
+            return
+        ok, failed = trial_counts(model)
+        n = ok + failed
+        rate = f" ({ok / n:.0%})" if n else ""
+        self.grasp_trials.setText(
+            f"{n} tries: {ok} success, {failed} failed{rate} · saved in {model.evaluation}"
+        )
+
+    def _toggle_grasp(self) -> None:
+        if self.session.policy is not None:
+            self.session.stop_policy()
+            self.log("Stopped; the hand opened.")
+            return
+        model: Model | None = self.grasp_combo.currentData()
+        if model is None:
+            return
+        reason = self.session.start_grasp(model)
+        if reason:
+            self.log(f"Cannot run on the hand: {reason}.")
+            return
+        self.log(f"{model.label}: the hand opens; keep the palm clear until it is ready.")
+
+    def _end_grasp_trial(self, success: bool) -> None:
+        path = self.session.end_trial(success)
+        if path is not None:
+            self.log(f"Try saved as {'success' if success else 'failed'} in {path}")
+            self._count_grasp_trials()
+
+    def _update_grasp(self, snap: Snapshot) -> None:
+        running = snap.palm is not None
+        can_run = (
+            snap.connected and snap.scene_on and not snap.busy and not snap.recording
+            and not snap.policy
+        )  # fmt: skip
+        self.grasp_btn.setEnabled(running or can_run)
+        self.grasp_combo.setEnabled(not snap.policy)
+        for b in (self.grasp_ok_btn, self.grasp_fail_btn):
+            b.setEnabled(running and snap.policy == "running")
+        style = "font-size:14px; font-weight:bold;"
+        if running:
+            self.grasp_btn.setText("■  Stop policy (opens the hand)")
+            style += "background:#b3412f;"
+        else:
+            self.grasp_btn.setText("▶  Run policy")
+            if can_run:
+                style += "background:#2e7d46;"
+        self.grasp_btn.setStyleSheet(style)
+        if snap.palm is not None and snap.policy == "running":
+            occupied, moving, seen = snap.palm
+            state = "grasping" if seen else "waiting for an object in the palm"
+            text = (
+                f"{_dot('#e65046' if seen else '#ffaa00')} {state} · palm {occupied:.0%} "
+                f"occupied, {moving:.0%} moving · try {snap.trial_seconds:.0f} s · peak "
+                f"force {snap.trial_peak:.0f} g"
+            )
+        elif snap.palm is not None:
+            text = f"{_dot('#ffaa00')} Opening the hand and picturing the empty palm…"
+        elif snap.policy:
+            text = f"{_dot(MUTED)} The policy of step 8 is running"
+        elif not snap.connected:
+            text = f"{_dot(MUTED)} Connect the hand first"
+        elif not snap.scene_on:
+            text = f"{_dot(MUTED)} Start the scene camera (step 2)"
+        else:
+            text = f"{_dot('#50dc64')} Ready to run"
+        self.rl_hand_status.setText(text)
+
     def _update_policy(self, snap: Snapshot) -> None:
+        if snap.palm is not None:  # step 10 drives the hand
+            self.policy_btn.setEnabled(False)
+            self.policy_combo.setEnabled(False)
+            self.policy_steps.setEnabled(False)
+            for b in (self.trial_ok_btn, self.trial_fail_btn):
+                b.setEnabled(False)
+            self.policy_status.setText(f"{_dot(MUTED)} Step 10 drives the hand")
+            return
         running = bool(snap.policy)
         has_model = self.policy_combo.count() > 0
         can_run = snap.connected and snap.scene_on and not snap.busy and not snap.recording
@@ -1375,7 +1590,7 @@ class MainWindow(QMainWindow):
         elif not snap.connected:
             text = f"{_dot(MUTED)} Connect the hand first"
         elif not snap.scene_on:
-            text = f"{_dot(MUTED)} Start the scene camera (step 6)"
+            text = f"{_dot(MUTED)} Start the scene camera (step 2)"
         else:
             text = f"{_dot('#50dc64')} Ready to run"
         self.policy_status.setText(text)
@@ -1572,7 +1787,8 @@ class MainWindow(QMainWindow):
                 "pose. Check the USB cable and the power supply, then connect again."
             )
         if snap.scene_frame is not self._last_snapshot.scene_frame or not snap.scene_on:
-            self.scene_view.show_frame(snap.scene_frame if snap.scene_on else None)
+            for view in (self.scene_view, self.rl_scene_view):
+                view.show_frame(snap.scene_frame if snap.scene_on else None)
         if self.session.episode_ended:
             self.log(f"Recording stopped: {self.session.episode_ended}")
             self.session.episode_ended = ""
@@ -1585,6 +1801,7 @@ class MainWindow(QMainWindow):
                 self.log(f"  {line[-160:]}")
             self.session.policy_ended = ""
             self._count_trials()
+            self._count_grasp_trials()
         if snap.recording_error and not self._last_snapshot.recording_error:
             self.log(f"Recording error: {snap.recording_error}")
         was_logging = self._last_snapshot.logging_to
@@ -1706,6 +1923,7 @@ class MainWindow(QMainWindow):
         self._update_training()
         self._update_rl()
         self._update_policy(snap)
+        self._update_grasp(snap)
 
         def fmt(v: float) -> str:
             return "   –" if np.isnan(v) else f"{v:5.1f}"
@@ -1733,7 +1951,7 @@ class MainWindow(QMainWindow):
                 f"{snap.episode_seconds:.1f} s · {snap.episode_frames} frames"
             )
         elif not snap.scene_on:
-            text = f"{_dot(MUTED)} Start the scene camera"
+            text = f"{_dot(MUTED)} Start the scene camera (step 2)"
         elif not snap.teleop_on:
             text = f"{_dot(MUTED)} Start teleoperation to record"
         elif not has_task:

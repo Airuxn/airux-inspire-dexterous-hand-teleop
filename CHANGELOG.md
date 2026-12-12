@@ -5,6 +5,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-12
+
+An RL grasp policy that can run on the physical hand: it sees only the hand's readings and a
+camera signal that the can lies in the palm. A 5-million-step run holds 84 of 91 test
+handovers on the GPU twin and 85 of 91 on the CPU twin. The app runs it on the hand with the
+scene camera watching the palm; it has not been tried on the physical hand yet.
+
+### Removed
+
+- `open_until_arrival`: the hand no longer waits for the end of the holder's approach, which
+  only the simulation knows (replaced by `open_until_seen`, below).
+
+### Changed
+
+- The hand waits in the ready pose until a camera would see the can in the palm: in the
+  twin 0.1–0.5 s after arrival (`seen_delay`; the real camera's delay is not measured yet).
+- Little, ring and middle wait until index and thumb both read more than 150 g (`pinched`),
+  as the physical hand's force sensors tell; the thumb-under-the-can check moved to the
+  success rule only. 92 of 130 test handovers are feasible on the CPU twin, 91 on the GPU
+  twin, the two agreeing on 123.
+- The task observes 36 values: the camera's signal and the time since were added. Policies
+  of 0.16.0 still load and see the first 34.
+- The app's sidebar shows steps 1–5; *Imitation Learning* opens steps 6–8 and
+  *Reinforcement Learning* steps 9–10, each in a window of its own. The scene camera is
+  chosen and started in step 2 (*Cameras*), as both use it.
+
+### Added
+
+- `train_grasp.py --hand-only`: the policy sees only `HAND_OBS` (the hand's angles, forces
+  and targets, and the camera's signal; 20 values), the critic still everything. The best
+  test is also written as `best.npz`; `--export` writes it for an existing run. Step 9 of
+  the app trains this way by default (*For the real hand*).
+- Step 10 of the app, *Run a policy · reinforcement learning*: runs a hand-only policy, or
+  the scripted pinch to compare with, on the hand at 30 Hz from the scene camera, with the
+  same order as in the twin, *Try: success* / *Try: failed* in `hand_trials.csv`, and every
+  try filmed with the camera's readings per frame under `hand_tries/`.
+- `inspire_teleop/palm_watch.py`: tells from the scene camera when an object lies still in
+  the palm, against a picture of the empty palm. Its thresholds are set by hand, not
+  measured yet.
+- `inspire_teleop/grasp_policy.py`: runs `best.npz` with numpy only (no torch in the app)
+  and the order of the twin task.
+- Tests for the camera signal, the numpy policy, the controller's order, the runner with a
+  fake camera, the scripted pinch on the CPU twin, and the two learning windows.
+- `docs/twin.md`: *Running on the hand*, and the hand-only results. README: the new steps
+  and windows; roadmap: the hand-only policy is done, testing it on the physical hand is open.
+
 ## [0.16.0] - 2026-12-12
 
 The can handover in the twin is now a pinch between thumb and index finger, in the order the
@@ -480,7 +526,8 @@ First version tested on a physical Inspire RH56 hand.
 - Command-line tools: `ports`, `check`, `wiggle`, `calibrate`, `run`, `step`.
 - Simulated hand (`--mock`) that runs the real driver over an emulated serial port.
 
-[Unreleased]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.13.0...v0.14.0

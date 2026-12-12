@@ -506,7 +506,7 @@ def test_training_exports_then_trains(qapp, window, demo_root, monkeypatch):
     assert str(win.train_job.model) in log_text(win)
     assert win.train_progress_data.losses == [(100, 0.09), (200, 0.045), (300, 0.03)]
     assert pump(qapp, lambda: "Ready to train" in win.train_status.text())
-    assert win.loss_plot.isVisible() and win.train_task.isEnabled()
+    assert not win.loss_plot.isHidden() and win.train_task.isEnabled()
 
 
 def test_a_failed_training_step_shows_its_output(qapp, window, demo_root, monkeypatch):
@@ -649,6 +649,93 @@ def test_a_crashing_policy_shows_its_output(qapp, window, demo_root, monkeypatch
     assert pump(qapp, lambda: "Ready to run" in win.policy_status.text())
 
 
+def rl_run(name: str, inputs, broken: bool = False):
+    """A training run folder with best.npz whose policy answers zeros."""
+    from inspire_teleop.rl import runs_dir
+
+    run = runs_dir() / name
+    run.mkdir(parents=True)
+    (run / "policy.pt").write_bytes(b"")
+    if broken:
+        (run / "best.npz").write_bytes(b"not a policy")
+        return run
+    n = len(inputs)
+    np.savez(
+        run / "best.npz",
+        inputs=np.array(inputs), mean=np.zeros(n), var=np.ones(n), clip=np.array(5.0),
+        seconds=np.array(3.0), since_max=np.array(0.87), w0=np.zeros((6, n)), b0=np.zeros(6),
+    )  # fmt: skip
+    return run
+
+
+def test_running_an_rl_policy_on_the_hand_and_marking_tries(qapp, window, monkeypatch):
+    from inspire_teleop import grasp_policy
+
+    monkeypatch.setattr(grasp_policy, "SETTLE_S", 0.05)
+    win = window
+    rl_run("grasp_20261212_100000", grasp_policy.HAND_OBS)
+    rl_run("grasp_20261212_110000", tuple(range(34)))  # needs where the can is
+    rl_run("grasp_20261212_120000", (), broken=True)
+    win._find_grasp_models()
+    items = [win.grasp_combo.itemText(i) for i in range(win.grasp_combo.count())]
+    assert items == ["grasp_20261212_100000 (no test yet)", "Scripted pinch (no learning)"]
+    assert pump(qapp, lambda: "Connect the hand first" in win.rl_hand_status.text())
+    assert not win.grasp_btn.isEnabled()
+    win.connect_btn.click()
+    assert pump(qapp, lambda: "Start the scene camera (step 2)" in win.rl_hand_status.text())
+    start_scene_camera(win)
+    assert pump(qapp, lambda: "Ready to run" in win.rl_hand_status.text())
+
+    win.grasp_btn.click()
+    assert "the hand opens; keep the palm clear" in log_text(win)
+    assert pump(qapp, lambda: "waiting for an object in the palm" in win.rl_hand_status.text())
+    assert "Stop policy" in win.grasp_btn.text() and not win.grasp_combo.isEnabled()
+    assert "Step 10 drives the hand" in win.policy_status.text()
+    assert not win.policy_btn.isEnabled()
+    assert pump(qapp, lambda: win.grasp_ok_btn.isEnabled())
+    win.grasp_ok_btn.click()
+    assert "Try saved as success in" in log_text(win)
+    assert pump(qapp, lambda: win.session.policy is not None and win.session.policy.ready)
+    win.grasp_fail_btn.click()
+    assert "2 tries: 1 success, 1 failed (50%)" in win.grasp_trials.text()
+    run = win.grasp_combo.currentData().evaluation.parent
+    assert (run / "hand_trials.csv").exists()
+    assert list(run.glob("hand_tries/*/try_001/scene.avi"))
+
+    win.grasp_btn.click()
+    assert "Stopped; the hand opened." in log_text(win)
+    assert pump(qapp, lambda: "Ready to run" in win.rl_hand_status.text())
+
+
+def test_rl_status_lines_while_running(window):
+    from inspire_teleop.session import Snapshot
+
+    win = window
+    win._update_grasp(
+        Snapshot(connected=True, scene_on=True, policy="running", palm=(0.4, 0.01, True))
+    )
+    assert "grasping · palm 40% occupied, 1% moving" in win.rl_hand_status.text()
+    win._update_grasp(
+        Snapshot(connected=True, scene_on=True, policy="loading", palm=(0.0, 0.0, False))
+    )
+    assert "picturing the empty palm" in win.rl_hand_status.text()
+    win._update_grasp(Snapshot(connected=True, scene_on=True, policy="running"))
+    assert "The policy of step 8 is running" in win.rl_hand_status.text()
+    assert not win.grasp_btn.isEnabled()
+
+
+def test_a_broken_rl_policy_is_reported(qapp, window):
+    from inspire_teleop.policy import Model
+
+    win = window
+    run = rl_run("grasp_20261212_130000", (), broken=True)
+    win.connect_btn.click()
+    start_scene_camera(win)
+    assert pump(qapp, lambda: win.session.scene_camera is not None)
+    model = Model(run / "best.npz", "broken", 0, run / "hand_trials.csv")
+    assert "cannot load best.npz" in win.session.start_grasp(model)
+
+
 def test_imitation_and_reinforcement_learning_are_labelled(window):
     titles = [box.title() for box in window.findChildren(QtWidgets.QGroupBox)]
     for title in ("6  Record", "7  Train from demonstrations", "8  Run a policy"):
@@ -656,14 +743,36 @@ def test_imitation_and_reinforcement_learning_are_labelled(window):
     assert "9  Train in simulation · reinforcement learning" in titles
     texts = [label.text() for label in window.findChildren(QtWidgets.QLabel)]
     assert any("Imitation learning (steps 6–8)" in t and "copy you" in t for t in texts)
-    assert any("Reinforcement learning (step 9)" in t and "trial and error" in t for t in texts)
+    assert any("Reinforcement learning (steps 9–10)" in t and "trial and error" in t for t in texts)
+
+
+def test_learning_steps_open_in_their_own_window(qapp, window):
+    def box(title: str):
+        boxes = window.findChildren(QtWidgets.QGroupBox)
+        return next(b for b in boxes if b.title().startswith(title))
+
+    assert box("5  ").window() is window
+    for steps, window_of in (("678", window.il_window), ("9", window.rl_window)):
+        for n in steps:
+            assert box(f"{n}  ").window() is window_of
+    assert box("10  ").window() is window.rl_window
+    assert not window.il_window.isVisible() and not window.rl_window.isVisible()
+    buttons = {b.text(): b for b in window.findChildren(QtWidgets.QPushButton)}
+    buttons["Reinforcement Learning"].click()
+    assert window.rl_window.isVisible() and not window.il_window.isVisible()
+    buttons["Imitation Learning"].click()
+    assert window.il_window.isVisible()
+    window.il_window.close()
+    window.rl_window.close()
 
 
 def fake_rl(monkeypatch, code: str, watch: str = "") -> None:
     import sys
 
     monkeypatch.setattr(app_module, "find_uv", lambda: "uv")
-    monkeypatch.setattr(app_module, "train_command", lambda uv, steps: [sys.executable, "-c", code])
+    monkeypatch.setattr(
+        app_module, "train_command", lambda uv, steps, hand_only=False: [sys.executable, "-c", code]
+    )
     monkeypatch.setattr(app_module, "watch_command", lambda uv, p: [sys.executable, "-c", watch])
 
 
@@ -773,7 +882,9 @@ def test_training_in_simulation_without_uv_or_start(qapp, window, monkeypatch):
     win._watch_rl()
     assert "Watching needs uv" in log_text(win)
     monkeypatch.setattr(app_module, "find_uv", lambda: "uv")
-    monkeypatch.setattr(app_module, "train_command", lambda uv, steps: ["/nonexistent/uv"])
+    monkeypatch.setattr(
+        app_module, "train_command", lambda uv, steps, hand_only=False: ["/nonexistent/uv"]
+    )
     win.rl_btn.click()
     assert pump(qapp, lambda: "Could not start the training in simulation" in log_text(win))
     assert pump(qapp, lambda: win.rl_btn.isEnabled())

@@ -7,6 +7,7 @@ pytest.importorskip("mujoco")
 
 from inspire_teleop.driver import FINGERS  # noqa: E402
 from inspire_teleop.twin.handover import (  # noqa: E402
+    HAND_OBS,
     READY,
     Handover,
     HandoverTask,
@@ -233,7 +234,7 @@ def test_the_hand_waits_open_and_pinches_before_the_other_fingers_close():
             was_pinched = task.pinched
             _, _, terminated, truncated, info = task.step(to_action([0] * 6))
             done = terminated or truncated
-            if task.sim.time < task.sim.arrive:
+            if task.sim.time < task.seen:
                 early.append(task.sim.angles.copy())
             elif not was_pinched:
                 before_pinch.append(task.sim.angles[:3].copy())
@@ -244,7 +245,7 @@ def test_the_hand_waits_open_and_pinches_before_the_other_fingers_close():
     # motors' bias)
     assert early[:, :5].min() > 980 and early[:, 5].max() < 40
     assert before_pinch.min() > 980 and info["pinched"] and info["success"]
-    free = dataclasses.replace(EASY, open_until_arrival=False, others_after_pinch=False)
+    free = dataclasses.replace(EASY, open_until_seen=False, others_after_pinch=False)
     early, _, info = grab(free)
     assert early[:, :5].min() < 500 and not info["success"]
 
@@ -275,7 +276,7 @@ def test_observation_layout():
     task.reset(seed=0)
     obs, *_ = task.step(to_action([500] * 6))
     s = task.sim
-    assert obs.shape == (HandoverTask.OBS_SIZE,) == (34,)
+    assert obs.shape == (HandoverTask.OBS_SIZE,) == (36,)
     assert obs[:6] == pytest.approx(s.angles / 1000, abs=1e-6)
     assert obs[6:12] == pytest.approx(s.forces / 1000, abs=1e-6)
     assert obs[12:18] == pytest.approx(np.array(READY) / 1000)  # held open until arrival
@@ -285,3 +286,11 @@ def test_observation_layout():
     assert obs[27:32] == pytest.approx(s.pad_distances() / 0.05, abs=1e-5)
     assert obs[32] == 0.0  # not released yet
     assert obs[33] == pytest.approx(s.time / task.config.seconds, abs=1e-6)
+    assert obs[34] == obs[35] == 0.0  # the camera has not seen the can yet
+    assert task.seen - s.arrive == pytest.approx(0.3, abs=0.2)  # seen_delay 0.1..0.5
+    while s.time < task.seen + 0.5:
+        obs, *_ = task.step(to_action([500] * 6))
+    assert obs[34] == 1.0
+    assert obs[35] == pytest.approx((s.time - task.seen) / task.config.seconds, abs=1e-6)
+    hand = obs[list(HAND_OBS)]
+    assert hand.shape == (20,) and hand[:18] == pytest.approx(obs[:18]) and hand[18] == 1.0

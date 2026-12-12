@@ -19,6 +19,7 @@ from .demos import EpisodeRecorder, load_demo_dir, new_episode_folder, save_demo
 from .driver import FINGERS, NUM_DOF, InspireHand, ModbusError, ModbusRTU
 from .filters import OneEuroFilter
 from .grasp import GripLimiter
+from .grasp_policy import GraspRunner, NumpyPolicy
 from .latency import LatencyRecorder
 from .link import HandLink
 from .pinch import PinchAssist, is_pinch, measure
@@ -113,6 +114,7 @@ class Snapshot:
     policy: str = ""  # "" (off), "loading" or "running"
     policy_steps: int = 0
     policy_ms: float = float("nan")
+    palm: tuple[float, float, bool] | None = None  # occupied, moving, seen; RL grasp only
     trial_seconds: float = 0.0
     trial_peak: float = 0.0  # highest finger force in this trial, g
 
@@ -155,7 +157,7 @@ class TeleopSession:
         self.demo_dir = load_demo_dir(calibration_path.parent)
         self.episode: EpisodeRecorder | None = None
         self.episode_ended = ""  # set when an episode is stopped by something other than the user
-        self.policy: PolicyRunner | None = None
+        self.policy: PolicyRunner | GraspRunner | None = None
         self.policy_model: Model | None = None
         self.policy_action_steps = 0
         self.policy_ended = ""  # set when the policy is stopped by something other than the user
@@ -261,8 +263,7 @@ class TeleopSession:
 
     # policy ---------------------------------------------------------------
 
-    def start_policy(self, model: Model, uv: str, action_steps: int) -> str:
-        """Let `model` drive the hand from the scene camera; returns why it cannot, or ""."""
+    def _policy_blocked(self) -> str:
         if self.policy is not None:
             return "a policy is already running"
         if self.hand is None or self.link is None:
@@ -271,8 +272,49 @@ class TeleopSession:
             return "start the scene camera first"
         if self.busy or self.episode is not None:
             return "wait for the running test or episode to finish"
+        return ""
+
+    def start_grasp(self, model: Model) -> str:
+        """Let an RL grasp policy (`model.path` a .npz) or, when `model.path` is not a file,
+        the scripted pinch take an object laid in the palm; returns why it cannot, or "".
+        Every try is filmed and logged under hand_tries/ next to `model.evaluation`."""
+        reason = self._policy_blocked()
+        if reason:
+            return reason
+        try:
+            policy = NumpyPolicy(model.path) if model.path.is_file() else None
+        except (OSError, ValueError, KeyError) as exc:
+            return f"cannot load {model.path.name}: {exc}"
+        log_dir = model.evaluation.parent / "hand_tries" / time.strftime("%Y%m%d_%H%M%S")
+        try:
+            log_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            return f"cannot write {log_dir}: {exc}"
+        self.set_teleop(False)
+        link, camera = self.link, self.scene_camera
+        assert link is not None and camera is not None
+        link.read_always = True
+        link.enabled = True
+        self.policy_model, self.policy_action_steps = model, 0
+        self.policy = GraspRunner(
+            camera,
+            lambda: np.concatenate([link.actual, link.forces]),
+            lambda targets: link.submit(targets, time.monotonic()),
+            policy,
+            log_dir,
+        )
+        self._start_trial()
+        self.policy.start()
+        return ""
+
+    def start_policy(self, model: Model, uv: str, action_steps: int) -> str:
+        """Let `model` drive the hand from the scene camera; returns why it cannot, or ""."""
+        reason = self._policy_blocked()
+        if reason:
+            return reason
         self.set_teleop(False)
         link = self.link
+        assert link is not None and self.scene_camera is not None
 
         def state() -> np.ndarray:
             return np.concatenate([link.actual, link.forces])
@@ -680,6 +722,8 @@ class TeleopSession:
         if policy is not None:
             snap.policy = "running" if policy.ready else "loading"
             snap.policy_steps, snap.policy_ms = policy.steps, policy.inference_ms
+            if isinstance(policy, GraspRunner):
+                snap.palm = policy.palm
             if link is not None and policy.ready:
                 peak = np.nan_to_num(link.forces[:4]).max(initial=0.0)
                 self._trial_peak = max(self._trial_peak, float(peak))
