@@ -1,5 +1,7 @@
 # Digital twin
 
+[← Documentation](README.md)
+
 A MuJoCo model of the right RH56 whose actuators are fitted to the measured step responses of
 the physical hand (system identification), then checked against teleoperation recordings that
 were not used for fitting.

@@ -1,5 +1,7 @@
 # Hardware notes
 
+[← Documentation](README.md)
+
 ## Setup
 
 | Part | Used here |
