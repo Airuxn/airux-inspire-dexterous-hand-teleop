@@ -32,7 +32,9 @@ webcam teleoperation, pinch assist, force sensor zeroing, grasp detection and ge
 work. Modbus latency, actuator step response, camera-to-motion latency and the force sensors
 are measured ([hardware notes](docs/hardware.md#measurements)). A MuJoCo digital twin with
 actuators fitted to those measurements follows recorded teleoperation with a mean error of
-39–40 units out of 1000 ([digital twin](docs/twin.md)). See the [changelog](CHANGELOG.md).
+39–40 units out of 1000 ([digital twin](docs/twin.md)). An RL grasp policy trained with
+hand-only observations (`grasp_20261212_125402`, step 10) grasped the Red Bull can in **12
+of 12** tries marked success on the physical hand (2026-12-14). See the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -64,6 +66,10 @@ a dexterous humanoid hand — the same hand family used on the Unitree G1.
   and each episode stores that video with the measured angles, forces and the commands sent
   to the hand, labelled success or failed. A script converts the episodes to a
   [LeRobot](https://github.com/huggingface/lerobot) dataset.
+- **RL grasp on the hand** (step 10): a policy trained in simulation with only what the hand
+  measures plus when the scene camera saw the can in the palm runs on the physical hand at
+  30 Hz; the app records tries in `hand_trials.csv` and films each one. Run
+  `grasp_20261212_125402` reached 12 of 12 marked successes on the Red Bull can (2026-12-14).
 - **Simulated hand** that runs the real driver over an emulated serial port, so everything
   works without hardware and is covered by tests. With MuJoCo installed, its actuators are
   the digital twin.
@@ -169,7 +175,11 @@ The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens st
     once it lies still, the hand grasps: thumb and index first, the other fingers after the
     pinch. *Try: success* or *Try: failed* records the result in `hand_trials.csv` next to
     the run and opens the hand for the next try. Every try is filmed with the camera's
-    readings per frame under `hand_tries/`, to tune when the palm counts as occupied.
+    readings per frame under `hand_tries/`.
+    Measured on the physical hand with `grasp_20261212_125402` / `best.npz` (2026-12-14):
+    12 of 12 tries marked success on the Red Bull can (median try 7.3 s, peak finger force
+    657–1244 g, Gentle grip off). Results:
+    `~/.local/share/inspire-hand-teleop/rl/grasp_20261212_125402/hand_trials.csv`.
 
 ### Command line
 
@@ -521,12 +531,12 @@ for dependency and GitHub Actions updates.
 - [x] RL grasping in simulation: the can handover trains on the GPU as a pinch from a ready
       pose; after 5 million steps the policy holds 83 of 87 test handovers (80 on the CPU
       twin), dropping none ([details](docs/twin.md#training-on-the-gpu))
-- [x] RL policy for the physical hand: it sees only the hand's readings and a camera signal
-      that the can lies in the palm, and holds 85 of 91 test handovers on the CPU twin; the
-      app runs it on the hand, the scene camera watching the palm
+- [x] RL policy for the physical hand: hand-only observations and a scene-camera palm
+      signal; 85 of 91 test handovers held on the CPU twin
       ([details](docs/twin.md#running-on-the-hand))
-- [ ] RL grasp tested on the physical hand: palm detection measured and tuned, success rate
-      against the scripted pinch
+- [x] RL policy on the physical hand: run `grasp_20261212_125402` (`best.npz`), 12 of 12
+      tries marked success on the Red Bull can (2026-12-14, step 10,
+      `hand_trials.csv`); 15 tries filmed under `hand_tries/`
 - [ ] Fine-tune and polish the whole app (not started)
 
 ---
