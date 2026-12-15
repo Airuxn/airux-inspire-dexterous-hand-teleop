@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .demos import list_episodes
+from .paths import share_app_dir
 
 LEARNING = Path(__file__).parent / "learning"
 EXPORT_SCRIPT = LEARNING / "export_lerobot.py"
@@ -29,8 +30,7 @@ _LOSS = re.compile(r"\bstep:\S+ .*\bloss:([\d.]+)")
 
 
 def data_dir() -> Path:
-    data = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(data) / "inspire-hand-teleop"
+    return share_app_dir()
 
 
 def process_tree(pid: int) -> list[int]:

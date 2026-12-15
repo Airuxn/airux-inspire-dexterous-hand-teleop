@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_ID="inspire-hand-teleop"
+APP_ID="airux-inspire-dexterous-hand-teleop"
 # uv tool install picks its default Python, not the one requires-python asks for
 PYTHON="3.14"
 
@@ -15,7 +15,7 @@ else
     uv tool install --force --python "$PYTHON" "$REPO[sim]"
 fi
 
-BIN="$(uv tool dir --bin)/inspire-teleop"
+BIN="$(uv tool dir --bin)/airux-inspire-teleop"
 ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
 APPS_DIR="$HOME/.local/share/applications"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
@@ -25,13 +25,13 @@ cp "$REPO/inspire_teleop/assets/icon.svg" "$ICON_DIR/$APP_ID.svg"
 cat > "$APPS_DIR/$APP_ID.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Inspire Hand Teleop
-Comment=Control the Inspire RH56 robot hand with your webcam
+Name=Airux Inspire Hand
+Comment=Teleoperate, record demos and run policies on the Inspire RH56
 Exec="$BIN" app
 Icon=$APP_ID
 Terminal=false
 Categories=Science;Engineering;
-StartupWMClass=inspire-hand-teleop
+StartupWMClass=airux-inspire-dexterous-hand-teleop
 EOF
 chmod +x "$APPS_DIR/$APP_ID.desktop"
 

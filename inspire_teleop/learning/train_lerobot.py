@@ -5,7 +5,7 @@
 """Train a LeRobot policy on an exported dataset; arguments go to `lerobot-train`.
 
 Shares its environment with `export_lerobot.py` (same dependency block), so `uv run` reuses
-the one it built. `inspire-teleop train` and the app's Train step run it that way.
+the one it built. `airux-inspire-teleop train` and the app's Train step run it that way.
 """
 
 # pyright: reportMissingImports=false

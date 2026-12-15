@@ -1,4 +1,4 @@
-"""Plot a step-response CSV from the app or `inspire-teleop step`: one panel per actuator.
+"""Plot a step-response CSV from the app or `airux-inspire-teleop step`: one panel per actuator.
 
 Usage: uv run python scripts/plot_step_response.py docs/data/step_response_2026-11-30.csv out.png
 """

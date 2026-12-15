@@ -32,7 +32,8 @@ inspire_teleop/
   latency.py     camera-to-motion latency recording and analysis
   app.py         Qt desktop app
   teleop.py      minimal OpenCV window for `run` and `calibrate`
-  cli.py         `inspire-teleop` command line
+  cli.py         `airux-inspire-teleop` command line
+  paths.py       XDG config, data and cache paths (`airux-inspire-dexterous-hand-teleop`, legacy fallback)
   assets/        app icon
   twin/          digital twin: fitted actuator model, MuJoCo model, DigitalTwin, the
                  emulated serial port on the twin, the app's 3D rendering, the can
@@ -41,6 +42,13 @@ scripts/         measurement probes, plots, twin build, fit and sim-vs-real comp
 tests/           unit, vision and headless app tests (no hardware or webcam needed)
 docs/            hardware notes, digital twin, measured data and images
 ```
+
+## Config and data on disk
+
+The app stores calibration, logs, demonstrations, datasets, policies and RL runs under
+`airux-inspire-dexterous-hand-teleop` in `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `$XDG_CACHE_HOME` (see
+`inspire_teleop/paths.py`). Older folders `airux-inspire-hand` or `inspire-hand-teleop` are
+used automatically when the new path does not exist yet.
 
 ## Development
 
@@ -95,7 +103,7 @@ The tests need no hand and no webcam:
 
 CI runs lint and type checks, then the tests with coverage on Python 3.14;
 the coverage table is shown in each run's summary and uploaded to
-[Codecov](https://codecov.io/gh/Airuxn/inspire-hand-teleop). Every Monday CI also runs
+[Codecov](https://codecov.io/gh/Airuxn/airux-inspire-dexterous-hand-teleop). Every Monday CI also runs
 against the newest releases of all dependencies, and Dependabot opens a weekly pull request
 for dependency and GitHub Actions updates.
 

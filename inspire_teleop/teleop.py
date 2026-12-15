@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from .driver import FINGERS, NUM_DOF
+from .paths import APP_SLUG
 from .session import (
     CALIBRATION_HINTS,
     CALIBRATION_POSES,
@@ -19,7 +20,7 @@ from .session import (
     TeleopSession,
 )
 
-WINDOW = "inspire-hand-teleop"
+WINDOW = APP_SLUG
 LABELS = ("little", "ring", "middle", "index", "th bend", "th rot")
 PANEL_W = 300
 GREY = (220, 220, 220)

@@ -150,6 +150,7 @@ def test_the_runner_skips_frames_without_hand_readings(tmp_path, monkeypatch):
 
 
 def test_the_scripted_pinch_holds_the_can_in_the_twin():
+    pytest.importorskip("mujoco")
     handover = pytest.importorskip("inspire_teleop.twin.handover")
     task = handover.HandoverTask()
     held = 0

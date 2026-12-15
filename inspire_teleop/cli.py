@@ -1,4 +1,4 @@
-"""Command-line entry point: `inspire-teleop <command>`."""
+"""Command-line entry point: `airux-inspire-teleop <command>`."""
 
 from __future__ import annotations
 
@@ -19,9 +19,10 @@ from .driver import (
     list_serial_ports,
 )
 from .latency import LatencyRecorder, analyze
+from .paths import default_calibration_path
 from .routines import SWEEP_SPEEDS, finger_test, force_calibration, step_sweep, write_step_csv
 
-DEFAULT_CALIBRATION = Path.home() / ".config" / "inspire-hand-teleop" / "calibration.json"
+DEFAULT_CALIBRATION = default_calibration_path()
 
 
 def _resolve_port(args: argparse.Namespace) -> str:
@@ -192,7 +193,7 @@ def cmd_app(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="inspire-teleop", description=__doc__)
+    parser = argparse.ArgumentParser(prog="airux-inspire-teleop", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
     def hand_args(p: argparse.ArgumentParser) -> None:

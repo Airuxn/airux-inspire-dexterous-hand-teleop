@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: "airux-inspire-dexterous-hand-teleop"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - given-names: Michaël
+    family-names: Vander Haegen
+repository-code: "https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop"
+url: "https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop"
+license: Apache-2.0
+version: "0.18.1"
+keywords:
+  - robotics
+  - teleoperation
+  - imitation-learning
+  - reinforcement-learning
+  - inspire-hand

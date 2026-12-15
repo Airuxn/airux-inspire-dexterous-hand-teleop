@@ -11,7 +11,7 @@ close: opens the hand, closes all four fingers and thumb bend to --target, holds
        Run once with nothing in the hand (--label free) and once around an object
        (--label object) to compare the forces.
 
-Writes ~/.config/inspire-hand-teleop/measurements/force_<mode>_<time>.csv and prints
+Writes ~/.config/airux-inspire-dexterous-hand-teleop/measurements/force_<mode>_<time>.csv and prints
 per-actuator statistics.
 """
 
@@ -20,11 +20,11 @@ from __future__ import annotations
 import argparse
 import csv
 import time
-from pathlib import Path
 
 import numpy as np
 
 from inspire_teleop.driver import FINGERS, NUM_DOF, STATUS_NAMES, InspireHand, Reg, find_ch340_ports
+from inspire_teleop.paths import config_app_dir
 from inspire_teleop.routines import wait_settled
 
 HEADER = (
@@ -79,7 +79,7 @@ def main() -> None:
     port = args.port or (find_ch340_ports() or [None])[0]
     if port is None:
         raise SystemExit("no CH340 adapter found; pass --port")
-    out_dir = Path.home() / ".config" / "inspire-hand-teleop" / "measurements"
+    out_dir = config_app_dir() / "measurements"
     out_dir.mkdir(parents=True, exist_ok=True)
     name = args.mode if args.mode != "close" else f"close_{args.label}"
     path = out_dir / f"force_{name}_{time.strftime('%Y%m%d_%H%M%S')}.csv"

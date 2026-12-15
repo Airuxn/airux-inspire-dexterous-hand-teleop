@@ -5,12 +5,12 @@
 """Convert recorded demonstrations to a LeRobot dataset (format v3.0).
 
 LeRobot needs numpy < 2.3, which has no Python 3.14 build, so this script runs in its own
-environment, which `uv run` creates from the block above. `inspire-teleop export` and the
+environment, which `uv run` creates from the block above. `airux-inspire-teleop export` and the
 app's Train step run it that way:
 
-    uv run inspire-teleop export                           # successful episodes only
-    uv run inspire-teleop export --include-failed --root ~/datasets/rh56_cans
-    uv run inspire-teleop export --task "hold red bull can"
+    uv run airux-inspire-teleop export                           # successful episodes only
+    uv run airux-inspire-teleop export --include-failed --root ~/datasets/rh56_cans
+    uv run airux-inspire-teleop export --task "hold red bull can"
 
 Features per frame:
     observation.images.scene  scene camera (video)
@@ -26,24 +26,26 @@ import csv
 # pyright: reportMissingImports=false
 import json
 import math
-import os
 import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-SETTINGS = Path.home() / ".config" / "inspire-hand-teleop" / "settings.json"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from inspire_teleop.paths import config_app_dir, default_demo_dir  # noqa: E402
+
 FPS_TOLERANCE = 0.1
 
 
 def demo_dir() -> Path:
     """The folder chosen in the app (inspire_teleop.demos.load_demo_dir), else the default."""
+    settings = config_app_dir() / "settings.json"
     try:
-        return Path(json.loads(SETTINGS.read_text())["demo_dir"])
+        return Path(json.loads(settings.read_text())["demo_dir"])
     except (OSError, ValueError, KeyError, TypeError):
-        data = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-        return Path(data) / "inspire-hand-teleop" / "demos"
+        return default_demo_dir()
 
 
 def load_episode(folder: Path) -> tuple[dict, list[tuple[np.ndarray, np.ndarray, np.ndarray]]]:

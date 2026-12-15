@@ -61,6 +61,7 @@ from .driver import (
     list_serial_ports,
 )
 from .latency import analyze
+from .paths import APP_SLUG, cache_app_dir
 from .policy import DEFAULT_ACTION_STEPS, Model, find_models, trial_counts
 from .rl import (
     DEFAULT_RL_STEPS,
@@ -2007,7 +2008,7 @@ def _dark_palette(app: QApplication) -> None:
 
 
 ICON_PATH = Path(__file__).parent / "assets" / "icon.svg"
-CRASH_LOG = Path.home() / ".cache" / "inspire-hand-teleop" / "app.log"
+CRASH_LOG = cache_app_dir() / "app.log"
 
 
 def _report_unhandled(exc_type, exc, tb) -> None:
@@ -2018,12 +2019,12 @@ def _report_unhandled(exc_type, exc, tb) -> None:
         f.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')}\n{text}\n")
     if sys.__stderr__ is not None:
         sys.__stderr__.write(text)
-    QMessageBox.critical(None, "Inspire Hand Teleop", f"{exc}\n\nDetails in {CRASH_LOG}")
+    QMessageBox.critical(None, "Airux Inspire Hand", f"{exc}\n\nDetails in {CRASH_LOG}")
 
 
 def run_app(calibration_path: Path, camera_index: int | None = None) -> None:
-    QApplication.setApplicationName("inspire-hand-teleop")
-    QApplication.setDesktopFileName("inspire-hand-teleop")
+    QApplication.setApplicationName(APP_SLUG)
+    QApplication.setDesktopFileName(APP_SLUG)
     existing = QApplication.instance()
     app = existing if isinstance(existing, QApplication) else QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICON_PATH)))

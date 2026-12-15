@@ -1,6 +1,6 @@
-"""Real-time webcam teleoperation of the Inspire RH56 dexterous hand."""
+"""Inspire RH56: webcam teleoperation, demonstration export, imitation learning and RL."""
 
 from .driver import FINGERS, InspireHand, ModbusError
 
 __all__ = ["FINGERS", "InspireHand", "ModbusError"]
-__version__ = "0.17.0"
+__version__ = "0.18.1"

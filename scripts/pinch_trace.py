@@ -10,16 +10,16 @@ from __future__ import annotations
 import argparse
 import csv
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
 
 from inspire_teleop import session as session_mod
 from inspire_teleop.driver import FINGERS
+from inspire_teleop.paths import config_app_dir
 from inspire_teleop.session import TeleopSession
 
-CONFIG = Path.home() / ".config" / "inspire-hand-teleop"
+CONFIG = config_app_dir()
 
 
 def main() -> None:

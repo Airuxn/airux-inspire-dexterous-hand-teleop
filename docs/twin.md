@@ -12,14 +12,14 @@ were not used for fitting.
 
 ```bash
 uv sync --extra sim                                   # adds mujoco
-uv run --extra sim inspire-teleop app                 # app with the 3D view
+uv run --extra sim airux-inspire-teleop app                 # app with the 3D view
 uv run --extra sim python scripts/view_twin.py        # replay a teleop recording in the viewer
 ```
 
 In the app, a 3D view next to the camera poses the model from the measured angles (of the
 real hand, or of the twin with *Simulated hand*). It renders offscreen with
 `MUJOCO_GL=egl`; set `MUJOCO_GL` yourself to use another backend. *Simulated hand* and
-`inspire-teleop run --mock` use `TwinSerial`, an emulated serial port whose actuators are the
+`airux-inspire-teleop run --mock` use `TwinSerial`, an emulated serial port whose actuators are the
 twin, while registers, force zeroing and simulated objects stay as in the constant-rate
 simulator.
 
@@ -338,7 +338,7 @@ uv run inspire_teleop/learning/train_grasp.py --export <run>/best.pt     # best.
 
 The app's step 9 (*Train in simulation · reinforcement learning*) runs the same training with
 the computer kept awake, shows each test result as it comes in, and plays a finished run in the
-viewer. Runs are written to `~/.local/share/inspire-hand-teleop/rl/grasp_<time>/`.
+viewer. Runs are written to `~/.local/share/airux-inspire-dexterous-hand-teleop/rl/grasp_<time>/`.
 
 PPO is written in the script (clipped objective, GAE, adaptive step size on the KL divergence).
 With the pinch from the ready pose, a 5-million-step run (28 iterations, 3330–3570 steps/s,
@@ -376,6 +376,9 @@ After each try the hand returns to the ready pose and pictures the empty palm ag
 is written to `hand_tries/<time>/try_NNN/` next to the run: `scene.avi` and `frames.csv` (the
 camera's readings, angles, forces and targets per frame), to measure how late and how
 reliably the camera sees the object.
+
+On the physical Inspire RH56, run `grasp_20261212_125402` (`best.npz`, hand-only) reached **12 of
+12** marked successes on the Red Bull can on 2026-12-14 (`hand_trials.csv` under the run folder).
 
 A system suspend while the GPU is in use ended in a GPU fault that needed a reboot (NVIDIA Xid
 31, twice); start long runs with `systemd-inhibit --what=sleep:idle:handle-lid-switch`.

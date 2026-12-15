@@ -18,7 +18,7 @@ While an episode records, the hand link reads angles and forces every cycle (60 
 of every third, so each camera frame gets a fresh state. The webcam that tracks your hand is
 not saved.
 
-`inspire-teleop split <episode folder>` turns a recording that holds many grasps into one
+`airux-inspire-teleop split <episode folder>` turns a recording that holds many grasps into one
 episode per grasp. A grasp is at least two of the four fingers pressing with more than 150 g
 for 0.5 s or longer (gaps under 0.5 s bridged); the cuts fall halfway between grasps. The
 original moves to `split_originals/`, where the app and the export skip it. On an 8-minute
@@ -26,7 +26,7 @@ recording of a Red Bull can handed to the hand, this found 100 grasps of 2.6 to 
 part held exactly one grasp, the parts covered all 14 526 frames, and re-encoding the video
 changed the frames by 1.25 / 255 on average.
 
-`inspire-teleop export` converts the successful episodes to a LeRobot dataset (format v3.0)
+`airux-inspire-teleop export` converts the successful episodes to a LeRobot dataset (format v3.0)
 with the features `observation.images.scene` (video), `observation.state` (12 values) and
 `action` (6 values). LeRobot needs numpy below 2.3, which has no Python 3.14 build, so the
 export and the training are scripts in `inspire_teleop/learning/` that declare their own
@@ -34,9 +34,9 @@ environment (Python 3.13, `lerobot[training]==0.7.0`); `uv run` builds it on the
 (several GB, PyTorch included) and both reuse it:
 
 ```bash
-inspire-teleop export                                   # successes only
-inspire-teleop export --task "hold red bull can"        # one task
-inspire-teleop export --include-failed --root ~/datasets/rh56_cans
+airux-inspire-teleop export                                   # successes only
+airux-inspire-teleop export --task "hold red bull can"        # one task
+airux-inspire-teleop export --include-failed --root ~/datasets/rh56_cans
 ```
 
 The export reads episodes from the folder chosen in the app (`--demos` overrides it).
@@ -53,10 +53,10 @@ The app's *Train* step runs two commands one after the other and reads their out
 progress bar and the loss curve:
 
 1. the export of the task's successful episodes to
-   `~/.local/share/inspire-hand-teleop/datasets/<task>/` (rebuilt on every run, since
+   `~/.local/share/airux-inspire-dexterous-hand-teleop/datasets/<task>/` (rebuilt on every run, since
    LeRobot does not write into an existing dataset);
 2. `lerobot-train` with an ACT policy on the GPU (`--policy.type=act --policy.device=cuda`),
-   batch size 8, into `~/.local/share/inspire-hand-teleop/policies/<task>_<date>_<time>/`.
+   batch size 8, into `~/.local/share/airux-inspire-dexterous-hand-teleop/policies/<task>_<date>_<time>/`.
    The trained policy is in `checkpoints/last/pretrained_model`; LeRobot also keeps a
    checkpoint every 20 000 steps.
 
@@ -67,12 +67,12 @@ pressing *Stop* ends the training; the checkpoints written so far stay. The same
 a terminal:
 
 ```bash
-inspire-teleop export --task "hold red bull can" --repo-id local/hold_red_bull_can \
-    --root ~/.local/share/inspire-hand-teleop/datasets/hold_red_bull_can
-inspire-teleop train --dataset.repo_id=local/hold_red_bull_can \
-    --dataset.root=$HOME/.local/share/inspire-hand-teleop/datasets/hold_red_bull_can \
+airux-inspire-teleop export --task "hold red bull can" --repo-id local/hold_red_bull_can \
+    --root ~/.local/share/airux-inspire-dexterous-hand-teleop/datasets/hold_red_bull_can
+airux-inspire-teleop train --dataset.repo_id=local/hold_red_bull_can \
+    --dataset.root=$HOME/.local/share/airux-inspire-dexterous-hand-teleop/datasets/hold_red_bull_can \
     --policy.type=act --policy.device=cuda --policy.push_to_hub=false \
-    --output_dir=$HOME/.local/share/inspire-hand-teleop/policies/hold_red_bull_can
+    --output_dir=$HOME/.local/share/airux-inspire-dexterous-hand-teleop/policies/hold_red_bull_can
 ```
 
 ## Running a policy

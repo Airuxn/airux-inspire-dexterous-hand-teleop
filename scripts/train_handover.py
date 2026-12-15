@@ -22,9 +22,9 @@ are used (`feasible`), listed once in feasible_seeds.json and reused while the t
 same. Evaluation uses separate feasible seeds the policy never trained on. `--watch scripted`
 plays a scripted grip that knows when the can arrives (a reference, not a target).
 Python 3.12 and torch 2.15.0 match LeRobot's environment, so uv reuses the downloaded wheels.
-Runs on the CPU. Writes ~/.local/share/inspire-hand-teleop/rl/handover_<time>/ with model.zip,
-evaluation.json, progress.json (evaluation without noise at every checkpoint) and
-checkpoints/steps_<n>_steps.zip.
+Runs on the CPU. Writes ~/.local/share/airux-inspire-dexterous-hand-teleop/rl/handover_<time>/
+with model.zip, evaluation.json, progress.json (evaluation without noise at every checkpoint)
+and checkpoints/steps_<n>_steps.zip.
 """
 
 from __future__ import annotations
@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import gymnasium as gym  # noqa: E402
 import numpy as np  # noqa: E402
 
+from inspire_teleop.paths import share_app_dir  # noqa: E402
 from inspire_teleop.twin.handover import (  # noqa: E402
     FEASIBILITY_GRIPS,
     HandoverTask,
@@ -53,7 +54,7 @@ from inspire_teleop.twin.handover import (  # noqa: E402
     scripted_targets,
 )
 
-RUNS = Path.home() / ".local" / "share" / "inspire-hand-teleop" / "rl"
+RUNS = share_app_dir() / "rl"
 SEEDS_FILE = RUNS / "feasible_seeds.json"
 TRAIN_FROM, EVAL_FROM = 1_000_000, 2_000_000
 

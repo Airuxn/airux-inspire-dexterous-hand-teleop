@@ -241,10 +241,12 @@ def test_the_grasp_training_runs_in_its_own_gpu_environment():
 
 def test_the_export_reads_the_chosen_folder_and_filters_by_task(tmp_path, monkeypatch):
     export = load_export_module()
-    monkeypatch.setattr(export, "SETTINGS", tmp_path / "settings.json")
+    config = tmp_path / "config" / "airux-inspire-dexterous-hand-teleop"
+    config.mkdir(parents=True)
+    monkeypatch.setattr(export, "config_app_dir", lambda: config)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
-    assert export.demo_dir() == tmp_path / "xdg" / "inspire-hand-teleop" / "demos"
-    (tmp_path / "settings.json").write_text(json.dumps({"demo_dir": str(tmp_path / "d")}))
+    assert export.demo_dir() == tmp_path / "xdg" / "airux-inspire-dexterous-hand-teleop" / "demos"
+    (config / "settings.json").write_text(json.dumps({"demo_dir": str(tmp_path / "d")}))
     assert export.demo_dir() == tmp_path / "d"
     demos = tmp_path / "d"
     demos.mkdir()

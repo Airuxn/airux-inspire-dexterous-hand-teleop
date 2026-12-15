@@ -32,8 +32,8 @@ from full to none) and the drop penalty is phased in. Evaluation always runs the
 iterations, and at the end also on the CPU twin (1 ms, HandoverTask). `--watch` plays a
 policy on the CPU twin in real time, one evaluation handover after the other.
 
-Writes ~/.local/share/inspire-hand-teleop/rl/grasp_<time>/ (or under $XDG_DATA_HOME) with
-policy.pt, best.pt, best.npz, progress.json and evaluation.json.
+Writes ~/.local/share/airux-inspire-dexterous-hand-teleop/rl/grasp_<time>/ (or under
+$XDG_DATA_HOME) with policy.pt, best.pt, best.npz, progress.json and evaluation.json.
 """
 
 from __future__ import annotations
@@ -56,6 +56,7 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from torch import nn  # noqa: E402
 
+from inspire_teleop.paths import share_app_dir  # noqa: E402
 from inspire_teleop.twin import batch, handover  # noqa: E402
 from inspire_teleop.twin.batch_task import BatchTask, GraspConfig, scripted_outcomes  # noqa: E402
 from inspire_teleop.twin.handover import (  # noqa: E402
@@ -65,8 +66,7 @@ from inspire_teleop.twin.handover import (  # noqa: E402
     TaskConfig,
 )
 
-RUNS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-RUNS = RUNS / "inspire-hand-teleop" / "rl"
+RUNS = share_app_dir() / "rl"
 TARGETS_FILE = RUNS / "grasp_targets.json"
 TRAIN_FROM, EVAL_FROM = 1_000_000, 2_000_000
 DEVICE = "cuda:0"

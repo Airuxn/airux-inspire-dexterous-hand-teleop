@@ -2,7 +2,6 @@ import csv
 import itertools
 import json
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -142,8 +141,12 @@ def test_list_episodes_skips_folders_without_metadata(tmp_path):
 
 def test_the_demo_folder_defaults_to_the_xdg_data_folder(tmp_path, monkeypatch, demo_root):
     assert default_demo_dir() == demo_root
-    monkeypatch.delenv("XDG_DATA_HOME")
-    assert default_demo_dir() == Path.home() / ".local/share/inspire-hand-teleop/demos"
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    slug = "airux-inspire-dexterous-hand-teleop"
+    assert default_demo_dir() == home / ".local" / "share" / slug / "demos"
 
 
 def test_the_chosen_demo_folder_is_remembered(tmp_path, demo_root):

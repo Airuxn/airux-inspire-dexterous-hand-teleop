@@ -5,6 +5,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-15
+
+Rebrand the project under **airux-inspire-dexterous-hand-teleop**, turn the README into a
+focused landing page with teleop and RL demo media, and document **12 of 12** marked successes
+for RL run `grasp_20261212_125402` on the physical hand (2026-12-14). **License:** [Apache-2.0](LICENSE)
+with [NOTICE](NOTICE) for **Airuxn** attribution; [CITATION.cff](CITATION.cff) for academic credit.
+
+### Added
+
+- `inspire_teleop/paths.py`: XDG config, data and cache directories for the app slug, with
+  fallback to existing `airux-inspire-hand` and `inspire-hand-teleop` folders.
+- RL grasp demo assets for the README (`docs/images/rl_grasp.webp` and `rl_grasp.mp4`).
+- Measured step-10 results for `grasp_20261212_125402` in the README, `docs/app.md` and the
+  roadmap.
+- [NOTICE](NOTICE) and [CITATION.cff](CITATION.cff) for redistribution and citation.
+
+### Changed
+
+- GitHub repository and Python distribution renamed to **airux-inspire-dexterous-hand-teleop**
+  ([Airuxn](https://github.com/Airuxn)). CLI entry point **`airux-inspire-teleop`** (was
+  `inspire-teleop`). Default XDG paths use the new slug; older data dirs still work when the
+  new folder is absent.
+- README: hero captions, IL/RL policy loops in the flowchart, Apache-2.0 license section.
+- Documentation hub: short README with links; detailed guides live under `docs/` (`docs/README.md`
+  index and reading path).
+- MediaPipe 1.3.0 → 1.4.0; Ruff 0.17.6 → 0.17.7 (dependency update).
+
+### Fixed
+
+- CI lint: remove unused `Path` import in `tests/test_demos.py`.
+
 ## [0.17.0] - 2026-12-12
 
 An RL grasp policy that can run on the physical hand: it sees only the hand's readings and a
@@ -161,7 +192,7 @@ place, a long run has not been done, and the roadmap item stays open.
 - After a reboot the app could swap the tracking and the scene camera: Linux numbers the
   cameras in the order it finds them, and the app always started with camera 0. The app now
   remembers both cameras by their stable name (`/dev/v4l/by-id`) in `settings.json` and
-  picks them wherever they are numbered; `inspire-teleop app --camera N` still forces one.
+  picks them wherever they are numbered; `airux-inspire-teleop app --camera N` still forces one.
 
 ## [0.13.0] - 2026-12-10
 
@@ -174,10 +205,10 @@ place, a long run has not been done, and the roadmap item stays open.
   *Stop*; a failed step shows its last output in the app log. On an RTX 4070 laptop GPU,
   100 episodes exported in 6.6 minutes and ACT trained at about 7 steps per second using at
   most 3.2 GB of graphics memory.
-- `inspire-teleop split <episode>` turns a recording with many grasps into one episode per
+- `airux-inspire-teleop split <episode>` turns a recording with many grasps into one episode per
   grasp, found from the finger forces and cut halfway between grasps; the original moves to
   `split_originals/`. An 8-minute recording split into 100 episodes with one grasp each.
-- `inspire-teleop export` and `inspire-teleop train` run the LeRobot export and
+- `airux-inspire-teleop export` and `airux-inspire-teleop train` run the LeRobot export and
   `lerobot-train` in LeRobot's environment and pass all their arguments on.
 - The export takes `--task` to export the episodes of one task.
 
@@ -262,7 +293,7 @@ place, a long run has not been done, and the roadmap item stays open.
   *Open hand*, a hardware routine, calibration, disconnect or a lost connection. The app log
   names each file. Logging is on by default; unticking *Log each teleoperation session to
   CSV* turns it off, and there is no file dialog anymore. Before, nothing was logged unless
-  you ticked the box and picked a file. `inspire-teleop run --log` is unchanged.
+  you ticked the box and picked a file. `airux-inspire-teleop run --log` is unchanged.
 
 ## [0.9.2] - 2026-12-08
 
@@ -296,7 +327,7 @@ place, a long run has not been done, and the roadmap item stays open.
   `calibration.json.broken`, the default calibration is used and the log says so. The
   calibration is written to a temporary file first and then swapped in, so a crash while
   saving cannot damage it.
-- `inspire-teleop calibrate --help` names all optional poses (pinch, thumb in, thumb out).
+- `airux-inspire-teleop calibrate --help` names all optional poses (pinch, thumb in, thumb out).
 
 ## [0.9.1] - 2026-12-01
 
@@ -379,7 +410,7 @@ place, a long run has not been done, and the roadmap item stays open.
 
 ### Added
 
-- Force sensor zeroing: *Zero force sensors* in the app, `inspire-teleop force-zero` on the
+- Force sensor zeroing: *Zero force sensors* in the app, `airux-inspire-teleop force-zero` on the
   command line. It runs the hand's own calibration (register 1009), which moves the hand for
   about 15 s, and waits until the hand is back open. Rest readings went from −51 … 130 g to
   −2 … 4 g.
@@ -431,10 +462,10 @@ Measured actuator dynamics and camera-to-motion latency on the physical hand; we
 
 - Response-time sweep in the app (step 3): all actuators or one, at speeds 300 / 600 / 1000
   or the speed slider value. Logs a dead time / rise time table and saves raw samples as CSV.
-- `inspire-teleop step --finger all --speeds ...` runs the same sweep from the command line.
+- `airux-inspire-teleop step --finger all --speeds ...` runs the same sweep from the command line.
 - Latency benchmark in the app (step 5): times filter, processing + bus, hand motion and total
   from camera frame to measured finger motion while you open and close your hand; saves raw
-  data, and `inspire-teleop latency <file>` re-analyzes it. The report includes the camera
+  data, and `airux-inspire-teleop latency <file>` re-analyzes it. The report includes the camera
   frame interval and the software time per frame.
 - Measured camera-to-motion latency on the physical hand: 225 ms median (software 22 ms per
   frame; the rest is the 15.6 fps camera, the hand's dead time and its top speed), with raw
@@ -491,7 +522,7 @@ First version tested on a physical Inspire RH56 hand.
 
 ### Added
 
-- Qt desktop app (`inspire-teleop app`): camera view, per-actuator target vs. measured bars,
+- Qt desktop app (`airux-inspire-teleop app`): camera view, per-actuator target vs. measured bars,
   live history plot, and a step-by-step sidebar for connecting, testing, calibrating and
   teleoperating.
 - `TeleopSession`, shared by the app and the command-line window.
@@ -526,24 +557,26 @@ First version tested on a physical Inspire RH56 hand.
 - Command-line tools: `ports`, `check`, `wiggle`, `calibrate`, `run`, `step`.
 - Simulated hand (`--mock`) that runs the real driver over an emulated serial port.
 
-[Unreleased]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.17.0...HEAD
-[0.17.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.16.0...v0.17.0
-[0.16.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.15.0...v0.16.0
-[0.15.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.14.0...v0.15.0
-[0.14.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.12.0...v0.13.0
-[0.12.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.9.2...v0.10.0
-[0.9.2]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.9.1...v0.9.2
-[0.9.1]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.9.0...v0.9.1
-[0.9.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.6.1...v0.7.0
-[0.6.1]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/Airuxn/inspire-hand-teleop/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Airuxn/inspire-hand-teleop/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.17.0...v0.18.1
+[0.18.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.15.0...v0.16.0
+[0.15.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.9.2...v0.10.0
+[0.9.2]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.9.1...v0.9.2
+[0.9.1]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.6.1...v0.7.0
+[0.6.1]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/releases/tag/v0.1.0

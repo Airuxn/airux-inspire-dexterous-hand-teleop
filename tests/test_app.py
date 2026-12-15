@@ -778,7 +778,9 @@ def fake_rl(monkeypatch, code: str, watch: str = "") -> None:
 
 RL_OK = """
 import json, os, pathlib, time
-run = pathlib.Path(os.environ["XDG_DATA_HOME"]) / "inspire-hand-teleop/rl/grasp_20261211_2300"
+run = pathlib.Path(os.environ["XDG_DATA_HOME"]) / (
+    "airux-inspire-dexterous-hand-teleop/rl/grasp_20261211_2300"
+)
 run.mkdir(parents=True)
 print(f"run {run}; 40 training and 13 evaluation handovers", flush=True)
 time.sleep(0.3)
@@ -901,3 +903,44 @@ def test_a_policy_that_cannot_run_says_why(qapp, window, demo_root, monkeypatch)
     assert "Running a policy needs uv" in log_text(win)
     win._end_trial(True)
     assert "Try saved" not in log_text(win)
+
+
+def test_unhandled_errors_are_logged_and_shown(qapp, tmp_path, monkeypatch):
+    log = tmp_path / "cache" / "app.log"
+    shown = []
+    monkeypatch.setattr(app_module, "CRASH_LOG", log)
+    monkeypatch.setattr(app_module.QMessageBox, "critical", lambda *a: shown.append(a))
+    try:
+        raise RuntimeError("camera vanished")
+    except RuntimeError as e:
+        app_module._report_unhandled(type(e), e, e.__traceback__)
+    assert "RuntimeError: camera vanished" in log.read_text()
+    assert shown[0][1] == "Airux Inspire Hand"
+    assert f"Details in {log}" in shown[0][2]
+
+
+def test_run_app_names_the_app_and_installs_the_crash_handler(qapp, tmp_path, monkeypatch):
+    import sys
+
+    opened = []
+
+    class FakeWindow:
+        def __init__(self, calibration_path, camera_index):
+            opened.append((calibration_path, camera_index))
+
+        def show(self):
+            opened.append("shown")
+
+    name, desktop = qapp.applicationName(), qapp.desktopFileName()
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
+    monkeypatch.setattr(app_module, "MainWindow", FakeWindow)
+    monkeypatch.setattr(app_module.QApplication, "exec", lambda self: 0)
+    try:
+        app_module.run_app(tmp_path / "calib.json", camera_index=1)
+        assert qapp.applicationName() == app_module.APP_SLUG
+        assert qapp.desktopFileName() == app_module.APP_SLUG
+    finally:
+        qapp.setApplicationName(name)
+        qapp.setDesktopFileName(desktop)
+    assert sys.excepthook is app_module._report_unhandled
+    assert opened == [(tmp_path / "calib.json", 1), "shown"]

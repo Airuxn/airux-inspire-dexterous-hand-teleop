@@ -12,6 +12,7 @@ calibration.json
 *.csv
 *.mp4
 !docs/images/demo.mp4
+!docs/images/rl_grasp.mp4
 !docs/**/*.csv
 .coverage
 .coverage.*

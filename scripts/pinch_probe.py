@@ -3,8 +3,8 @@
     uv run python scripts/pinch_probe.py [--seconds 20] [--camera 0]
 
 Phase 1 frames are labelled pinch, phase 2 frames not-pinch. Writes
-~/.config/inspire-hand-teleop/measurements/pinch_probe_<time>.csv and prints how the current
-pinch checks score on both. The robot hand is not used.
+~/.config/airux-inspire-dexterous-hand-teleop/measurements/pinch_probe_<time>.csv and prints
+how the current pinch checks score on both. The robot hand is not used.
 """
 
 from __future__ import annotations
@@ -12,11 +12,11 @@ from __future__ import annotations
 import argparse
 import csv
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
 
+from inspire_teleop.paths import config_app_dir
 from inspire_teleop.pinch import PinchConfig, is_pinch, measure
 from inspire_teleop.tracking import Camera, HandTracker, draw_hand
 
@@ -47,7 +47,7 @@ def main() -> None:
     args = ap.parse_args()
     cfg = PinchConfig()
     cam, tracker = Camera(args.camera), HandTracker()
-    out_dir = Path.home() / ".config" / "inspire-hand-teleop" / "measurements"
+    out_dir = config_app_dir() / "measurements"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"pinch_probe_{time.strftime('%Y%m%d_%H%M%S')}.csv"
     rows: list[list] = []

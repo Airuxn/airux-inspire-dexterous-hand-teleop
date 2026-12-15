@@ -44,7 +44,7 @@ jobs:
       - name: Cache MediaPipe hand model
         uses: actions/cache@v6
         with:
-          path: ~/.cache/inspire-hand-teleop/hand_landmarker.task
+          path: ~/.cache/airux-inspire-dexterous-hand-teleop/hand_landmarker.task
           key: mediapipe-hand-landmarker-float16-v1
       - run: uv sync --extra sim ${{ github.event_name == 'schedule' && '--upgrade' || '--locked' }}
       - name: Tests with coverage

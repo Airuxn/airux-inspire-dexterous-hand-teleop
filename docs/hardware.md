@@ -13,7 +13,7 @@
 
 The hand needs its own power supply; the USB adapter only carries data. With the adapter
 plugged in but the hand unpowered, the port opens normally and every request times out.
-`inspire-teleop check` reports this with a checklist.
+`airux-inspire-teleop check` reports this with a checklist.
 
 Linux permissions: the user must be in the `dialout` group. On Ubuntu, remove `brltty` if
 the CH340 port disappears right after plugging it in.
@@ -46,7 +46,7 @@ between.
 
 ## Measurements
 
-Measured on the setup above with `inspire-teleop` 0.2.0, 200 requests each:
+Measured on the setup above with `airux-inspire-teleop` 0.2.0, 200 requests each:
 
 | Request | Median | p95 | Max |
 |---|---|---|---|
@@ -111,7 +111,7 @@ times each full open/close movement at the middle of its range:
 
 During the benchmark the hand link reads the angles every cycle (60 Hz) instead of every
 third. Raw data is saved to `measurements/latency_<time>.csv` next to the calibration;
-`inspire-teleop latency <file>` re-runs the analysis. Camera exposure and USB transfer happen
+`airux-inspire-teleop latency <file>` re-runs the analysis. Camera exposure and USB transfer happen
 before a frame is time-stamped and are not included.
 
 ### Step response
@@ -148,7 +148,7 @@ end offset per actuator) and compares it with teleoperation recordings.
 
 ### Measuring the step response
 
-In the app, step 3 **Measure response times** (or `inspire-teleop step --finger all --speeds
+In the app, step 3 **Measure response times** (or `airux-inspire-teleop step --finger all --speeds
 300 600 1000`) steps each actuator 1000 → 200 → 1000, one at a time with the others open, and
 samples the measured angle as fast as the bus allows. Per step it reports:
 
@@ -156,7 +156,7 @@ samples the measured angle as fast as the bus allows. Per step it reports:
 - **10–90 % rise time**: the speed-dependent part, for fitting actuator models.
 
 A step ends once the actuator has held still for 0.3 s (timeout 5 s). The app saves every
-sample to `~/.config/inspire-hand-teleop/measurements/step_response_<time>.csv` with columns
+sample to `~/.config/airux-inspire-dexterous-hand-teleop/measurements/step_response_<time>.csv` with columns
 `actuator, speed, target, t_since_command, angle`.
 
 ## Force sensors
@@ -178,7 +178,7 @@ the thumb rotates to about 590, the four fingers close to about 30 and reopen, t
 to about 100, then everything returns open. About 13.6 s in, the hand does not answer for
 about 0.5 s (four timeouts and one frame with a bad CRC). The palm must be open with nothing
 in it. `force_calibration()` in `routines.py` (app: part of *Test the hand*, CLI:
-`inspire-teleop force-zero`) waits until the hand is back open for 1 s and skips the silent
+`airux-inspire-teleop force-zero`) waits until the hand is back open for 1 s and skips the silent
 period; on the hand it finished in 14.1 s.
 
 **Free closing versus holding an object** (after zeroing, four fingers and thumb bend to 0):

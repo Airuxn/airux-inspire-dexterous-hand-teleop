@@ -11,11 +11,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .paths import model_cache_path
+
 MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
     "hand_landmarker/float16/latest/hand_landmarker.task"
 )
-DEFAULT_MODEL_PATH = Path.home() / ".cache" / "inspire-hand-teleop" / "hand_landmarker.task"
+DEFAULT_MODEL_PATH = model_cache_path()
 
 HAND_CONNECTIONS = [
     (0, 1), (1, 2), (2, 3), (3, 4),

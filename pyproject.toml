@@ -1,23 +1,29 @@
 [project]
-name = "inspire-hand-teleop"
-version = "0.17.0"
-description = "Real-time webcam teleoperation of the Inspire RH56 dexterous hand."
+name = "airux-inspire-dexterous-hand-teleop"
+version = "0.18.1"
+description = "Inspire RH56 dexterous hand — webcam teleoperation, LeRobot demonstrations, ACT imitation learning, MuJoCo twin and RL with policies on hardware."
 readme = "README.md"
-license = { text = "PolyForm-Noncommercial-1.0.0" }
-authors = [{ name = "Michaël VH" }]
+license = { text = "Apache-2.0" }
+authors = [{ name = "Michaël Vander Haegen" }]
 requires-python = ">=3.14"
 keywords = [
     "robotics",
     "teleoperation",
+    "imitation-learning",
+    "reinforcement-learning",
     "dexterous-manipulation",
     "hand-tracking",
     "retargeting",
     "mediapipe",
+    "lerobot",
     "inspire-hand",
+    "rh56",
     "modbus",
+    "mujoco",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
     "Intended Audience :: Science/Research",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
@@ -39,12 +45,12 @@ dependencies = [
 sim = ["mujoco>=3.3"]
 
 [project.urls]
-Repository = "https://github.com/Airuxn/inspire-hand-teleop"
-Issues = "https://github.com/Airuxn/inspire-hand-teleop/issues"
-Changelog = "https://github.com/Airuxn/inspire-hand-teleop/blob/main/CHANGELOG.md"
+Repository = "https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop"
+Issues = "https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/issues"
+Changelog = "https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/blob/main/CHANGELOG.md"
 
 [project.scripts]
-inspire-teleop = "inspire_teleop.cli:main"
+airux-inspire-teleop = "inspire_teleop.cli:main"
 
 [dependency-groups]
 dev = [
@@ -72,7 +78,9 @@ only-include = [
     "docs/images",
     "README.md",
     "CHANGELOG.md",
+    "CITATION.cff",
     "LICENSE",
+    "NOTICE",
     "uv.lock",
 ]
 

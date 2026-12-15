@@ -8,9 +8,10 @@ Each episode is a folder with
   the last target sent to the hand (the action),
 - `meta.json`: task, outcome, frame rate, camera and the column names.
 
-Episodes go to `$XDG_DATA_HOME/inspire-hand-teleop/demos` (`~/.local/share/...`) unless
-another folder is chosen; the choice is kept in `settings.json` next to the calibration.
-`inspire-teleop export` converts episodes to a LeRobot dataset.
+Episodes go to `$XDG_DATA_HOME/airux-inspire-dexterous-hand-teleop/demos`
+(`~/.local/share/...`) unless another folder is chosen; the choice is kept in
+`settings.json` next to the calibration.
+`airux-inspire-teleop export` converts episodes to a LeRobot dataset.
 """
 
 from __future__ import annotations
@@ -18,7 +19,6 @@ from __future__ import annotations
 import csv
 import itertools
 import json
-import os
 import shutil
 import threading
 import time
@@ -30,6 +30,7 @@ import cv2
 import numpy as np
 
 from .driver import FINGERS
+from .paths import default_demo_dir as _default_demo_dir
 
 FPS = 30
 STATE_NAMES = [f"angle_{f}" for f in FINGERS] + [f"force_{f}" for f in FINGERS]
@@ -46,8 +47,7 @@ class FrameSource(Protocol):
 
 
 def default_demo_dir() -> Path:
-    data = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(data) / "inspire-hand-teleop" / "demos"
+    return _default_demo_dir()
 
 
 def load_settings(config_dir: Path) -> dict:

@@ -4,20 +4,20 @@
 [← Documentation](README.md)
 
 ```bash
-inspire-teleop ports                      # list serial ports, mark the CH340 adapter
-inspire-teleop check                      # read-only: id, angles, forces, temperatures, errors
-inspire-teleop wiggle                     # move each actuator in turn (slow, low force)
-inspire-teleop step --finger index        # step response: dead time, rise time -> CSV
-inspire-teleop force-zero                 # zero the force sensors (the hand moves ~15 s)
-inspire-teleop latency latency_*.csv      # analyze a latency recording saved by the app
-inspire-teleop calibrate                  # open hand, fist, then optional pinch, thumb in,
+airux-inspire-teleop ports                      # list serial ports, mark the CH340 adapter
+airux-inspire-teleop check                      # read-only: id, angles, forces, temperatures, errors
+airux-inspire-teleop wiggle                     # move each actuator in turn (slow, low force)
+airux-inspire-teleop step --finger index        # step response: dead time, rise time -> CSV
+airux-inspire-teleop force-zero                 # zero the force sensors (the hand moves ~15 s)
+airux-inspire-teleop latency latency_*.csv      # analyze a latency recording saved by the app
+airux-inspire-teleop calibrate                  # open hand, fist, then optional pinch, thumb in,
                                           # thumb out (S skips an optional pose)
-inspire-teleop run                        # teleoperate in a minimal keyboard-driven window
-inspire-teleop run --mock                 # same, with a simulated hand
-inspire-teleop run --log run.csv --record demo.mp4
-inspire-teleop split <episode folder>     # one episode per grasp, found from the forces
-inspire-teleop export --task "hold can"   # episodes -> LeRobot dataset (--help for options)
-inspire-teleop train --dataset.repo_id=... # arguments go to lerobot-train
+airux-inspire-teleop run                        # teleoperate in a minimal keyboard-driven window
+airux-inspire-teleop run --mock                 # same, with a simulated hand
+airux-inspire-teleop run --log run.csv --record demo.mp4
+airux-inspire-teleop split <episode folder>     # one episode per grasp, found from the forces
+airux-inspire-teleop export --task "hold can"   # episodes -> LeRobot dataset (--help for options)
+airux-inspire-teleop train --dataset.repo_id=... # arguments go to lerobot-train
 ```
 
 The `run` window shows the predicted angles as blue ticks and lists the actuators that stay
@@ -32,7 +32,7 @@ Per-actuator values always follow the hand's order:
 
 ```bash
 uv sync --extra sim                                   # adds MuJoCo
-uv run --extra sim inspire-teleop app                 # app with the 3D view
+uv run --extra sim airux-inspire-teleop app                 # app with the 3D view
 uv run --extra sim python scripts/view_twin.py        # replay a teleop recording in the viewer
 ```
 

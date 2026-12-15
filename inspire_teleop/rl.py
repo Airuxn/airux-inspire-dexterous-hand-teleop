@@ -45,7 +45,7 @@ def train_command(uv: str, steps: int, hand_only: bool = False) -> list[str]:
     inhibit = shutil.which("systemd-inhibit")
     if inhibit:
         command = [
-            inhibit, "--what=sleep:idle:handle-lid-switch", "--who=inspire-teleop",
+            inhibit, "--what=sleep:idle:handle-lid-switch", "--who=airux-inspire-teleop",
             "--why=Reinforcement learning on the graphics card", *command,
         ]  # fmt: skip
     return command

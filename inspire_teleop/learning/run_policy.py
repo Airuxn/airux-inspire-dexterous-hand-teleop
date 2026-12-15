@@ -10,7 +10,7 @@ in the binary protocol of `inspire_teleop.policy`; everything LeRobot prints goe
 
     uv run run_policy.py --model <run>/checkpoints/last/pretrained_model --action-steps 10
 
-where <run> is a training run in ~/.local/share/inspire-hand-teleop/policies/.
+where <run> is a training run in ~/.local/share/airux-inspire-dexterous-hand-teleop/policies/.
 """
 
 from __future__ import annotations
