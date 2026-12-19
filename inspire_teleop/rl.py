@@ -111,7 +111,7 @@ def load_run(path: Path) -> RLRun:
     run = RLRun(path)
     try:
         rows = json.loads((path / "progress.json").read_text())
-    except OSError, ValueError:
+    except (OSError, ValueError):
         rows = []
     tests = [r["eval"] for r in rows if "eval" in r]
     if rows:
@@ -122,7 +122,7 @@ def load_run(path: Path) -> RLRun:
         run.episodes = int(tests[-1]["episodes"])
     try:
         run.cpu = json.loads((path / "evaluation.json").read_text())["cpu"]["success_rate"]
-    except OSError, ValueError, KeyError:
+    except (OSError, ValueError, KeyError):
         pass
     return run
 
@@ -143,7 +143,7 @@ def runs_on_hand(path: Path) -> bool:
     try:
         with np.load(path / "best.npz") as f:
             return set(f["inputs"].tolist()) <= set(HAND_OBS)
-    except OSError, KeyError, ValueError:
+    except (OSError, KeyError, ValueError):
         return False
 
 

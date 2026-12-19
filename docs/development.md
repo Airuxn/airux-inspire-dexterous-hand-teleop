@@ -30,7 +30,10 @@ inspire_teleop/
   calibration_flow.py  guided calibration steps of the app
   routines.py    finger test, step response and force sensor zeroing
   latency.py     camera-to-motion latency recording and analysis
-  app.py         Qt desktop app
+  app.py         Qt desktop app: main window, refresh loop, crash reporting
+  ui/            the app's widgets and one panel per numbered step: hand (1, 3),
+                 cameras (2), calibration (4), teleop (5), imitation (6–8),
+                 reinforcement (9–10); style and helpers are shared
   teleop.py      minimal OpenCV window for `run` and `calibrate`
   cli.py         `airux-inspire-teleop` command line
   paths.py       XDG config, data and cache paths (`airux-inspire-dexterous-hand-teleop`, legacy fallback)
@@ -101,7 +104,8 @@ The tests need no hand and no webcam:
 - **CLI and routines**: `ports`, `check`, `wiggle`, `step`, `force-zero`, `latency`, `run`,
   error messages and exit codes.
 
-CI runs lint and type checks, then the tests with coverage on Python 3.14;
+CI runs lint and type checks (against Python 3.12, the oldest supported), then the tests with
+coverage on Python 3.12, 3.13 and 3.14;
 the coverage table is shown in each run's summary and uploaded to
 [Codecov](https://codecov.io/gh/Airuxn/airux-inspire-dexterous-hand-teleop). Every Monday CI also runs
 against the newest releases of all dependencies, and Dependabot opens a weekly pull request

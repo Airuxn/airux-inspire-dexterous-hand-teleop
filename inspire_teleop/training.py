@@ -41,7 +41,7 @@ def process_tree(pid: int) -> list[int]:
     for stat in Path("/proc").glob("[0-9]*/stat"):
         try:
             fields = stat.read_text().rsplit(")", 1)[1].split()
-        except OSError, IndexError:
+        except (OSError, IndexError):
             continue
         children[int(fields[1])].append(int(stat.parent.name))
     tree, todo = [], [pid]

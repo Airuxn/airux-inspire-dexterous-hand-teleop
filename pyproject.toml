@@ -1,11 +1,11 @@
 [project]
 name = "airux-inspire-dexterous-hand-teleop"
-version = "0.18.1"
+version = "0.18.2"
 description = "Inspire RH56 dexterous hand — webcam teleoperation, LeRobot demonstrations, ACT imitation learning, MuJoCo twin and RL with policies on hardware."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Michaël Vander Haegen" }]
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 keywords = [
     "robotics",
     "teleoperation",
@@ -27,6 +27,8 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: System :: Hardware",
@@ -86,7 +88,7 @@ only-include = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py312"
 
 [tool.ruff.per-file-target-version]
 "inspire_teleop/learning/*.py" = "py312"  # run in LeRobot's environment, Python 3.12-3.13
@@ -115,4 +117,4 @@ skip_covered = true
 
 [tool.pyright]
 include = ["inspire_teleop", "tests"]
-pythonVersion = "3.14"
+pythonVersion = "3.12"

@@ -5,6 +5,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-19
+
+Support Python 3.12 and 3.13, split the desktop app into one panel per step, test its error
+paths, report the RL grasp result on three cans (**26 of 26**), and fix the launcher icon after
+a fresh install.
+
+### Added
+
+- Python 3.12 and 3.13 support (was 3.14 only): `requires-python = ">=3.12"`, ruff and pyright
+  check against 3.12, and CI runs the tests on 3.12, 3.13 and 3.14.
+- App tests for error paths: serial port listing with the Inspire adapter first,
+  connection errors other than Modbus, failed status reads, open and speed/force commands,
+  pinch assist toggling, latency without teleoperation, calibration pausing teleoperation
+  and being cancelled, a camera that fails to start, and a grasp without a connected hand.
+
+### Changed
+
+- The desktop app is split into one panel class per numbered step under `inspire_teleop/ui/`
+  (`hand`, `cameras`, `calibration`, `teleop`, `imitation`, `reinforcement`), with shared
+  widgets, style and process helpers. `app.py` keeps the main window, the refresh loop and
+  crash reporting (2035 → 274 lines). Layout, texts and behavior are unchanged.
+- RL result on the physical hand: 26 of 26 marked successes on three cans in three sessions
+  (was 12 of 12 on the Red Bull can), in the README, `docs/twin.md`, `docs/app.md` and the
+  roadmap.
+- README: subtitle and intro describe the full loop (teleop, data collection, imitation or
+  reinforcement learning, deployment on the hand); shorter license and star sections.
+- `scripts/install_desktop.sh` uses the Python you have instead of always 3.14. With one of
+  3.12, 3.13 or 3.14 installed it takes that one; with several it asks which; with none it asks
+  which one uv should download. `PYTHON=3.13 scripts/install_desktop.sh` skips the question.
+
+### Removed
+
+- A `ModbusError` handler in the hand test's completion callback that could never run,
+  because applying the speed and force limits already catches and logs that error.
+
+### Fixed
+
+- `scripts/install_desktop.sh`: the launcher points at the icon file by path. By theme name,
+  a running GNOME desktop showed a generic icon until the next login.
+- Python 3.12: `EpisodeRecorder`, `PolicyRunner` and `GraspRunner` stored their stop event in
+  `self._stop`, which hides `threading.Thread._stop()` on 3.12 and made `join()` raise
+  `TypeError`; the event is now `self._stop_event`.
+- Python 3.12 and 3.13: `except A, B:` without parentheses (3.14 syntax) in `demos.py`,
+  `policy.py`, `rl.py`, `session.py` and `training.py`.
+
 ## [0.18.1] - 2026-12-15
 
 Rebrand the project under **airux-inspire-dexterous-hand-teleop**, turn the README into a
@@ -557,7 +602,8 @@ First version tested on a physical Inspire RH56 hand.
 - Command-line tools: `ports`, `check`, `wiggle`, `calibrate`, `run`, `step`.
 - Simulated hand (`--mock`) that runs the real driver over an emulated serial port.
 
-[Unreleased]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.18.2...HEAD
+[0.18.2]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.17.0...v0.18.1
 [0.18.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/compare/v0.16.0...v0.17.0

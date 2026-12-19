@@ -62,7 +62,7 @@ def find_models(root: Path | None = None) -> list[Model]:
         try:
             state = path.parent / "training_state" / "training_step.json"
             steps = int(json.loads(state.read_text())["step"])
-        except OSError, ValueError, KeyError, TypeError:
+        except (OSError, ValueError, KeyError, TypeError):
             steps = 0
         models.append(Model(path, path.parents[2].name, steps))
     return sorted(models, key=lambda m: m.run, reverse=True)
@@ -127,7 +127,7 @@ class PolicyRunner(threading.Thread):
         self.steps = 0
         self.inference_ms = float("nan")  # slowest reply of the last second
         self.tail: collections.deque[str] = collections.deque(maxlen=12)
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._reset = threading.Event()
         self._recent: collections.deque[tuple[float, float]] = collections.deque()
         self._proc: subprocess.Popen | None = None
@@ -137,7 +137,7 @@ class PolicyRunner(threading.Thread):
         self._reset.set()
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
         proc = self._proc
         if proc is not None and proc.poll() is None:
             proc.kill()
@@ -163,8 +163,8 @@ class PolicyRunner(threading.Thread):
                 raise EOFError
             self.ready = True
             self._loop(proc.stdin, proc.stdout)
-        except EOFError, OSError, struct.error:
-            if not self._stop.is_set():
+        except (EOFError, OSError, struct.error):
+            if not self._stop_event.is_set():
                 proc.wait(timeout=5.0)
                 self.error = f"the policy stopped (exit code {proc.returncode})"
         except Exception as exc:  # reported to the UI, not raised on a daemon thread
@@ -181,7 +181,7 @@ class PolicyRunner(threading.Thread):
 
     def _loop(self, requests, replies) -> None:
         seq = 0
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 frame, _, seq = self.camera.read(seq, timeout=0.5)
             except TimeoutError:
@@ -197,7 +197,7 @@ class PolicyRunner(threading.Thread):
             requests.write(STEP + STEP_HEADER.pack(height, width, *state) + rgb.tobytes())
             requests.flush()
             *action, ms = REPLY.unpack(_read_exact(replies, REPLY.size))
-            if self._stop.is_set():
+            if self._stop_event.is_set():
                 return
             self.submit(np.clip(np.array(action[:NUM_DOF]), 0, 1000))
             self.steps += 1

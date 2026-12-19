@@ -204,7 +204,7 @@ def test_a_reply_after_stop_is_not_submitted(monkeypatch):
     real_unpack = policy_module.REPLY.unpack
 
     def stop_while_waiting(data):
-        r._stop.set()
+        r._stop_event.set()
         return real_unpack(data)
 
     monkeypatch.setattr(policy_module, "REPLY", type("R", (), {"size": 28}))

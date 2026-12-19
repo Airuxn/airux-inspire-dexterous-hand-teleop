@@ -2,16 +2,15 @@
 
 # airux-inspire-dexterous-hand-teleop
 
-### Teleoperate, record and collect data, train and deploy policies on the Inspire RH56
+### Teleoperate, collect data, train and deploy policies on the Inspire RH56
 
 <sub>By <a href="https://github.com/Airuxn">Airuxn</a> · CLI: <code>airux-inspire-teleop</code></sub>
 
-Webcam hand tracking, a low-latency Modbus driver, demonstration export to LeRobot, and RL in a
-fitted MuJoCo twin — with policies that run on the physical hand from a scene camera.
+Webcam-based hand tracking, low-latency Modbus control, human demonstration capture for LeRobot dataset collection and imitation learning, or reinforcement learning using a calibrated MuJoCo digital twin. Trained policies are then deployed to the physical robotic hand using scene-camera perception.
 
 [![CI](https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/actions/workflows/ci.yml/badge.svg)](https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Airuxn/airux-inspire-dexterous-hand-teleop/graph/badge.svg)](https://codecov.io/gh/Airuxn/airux-inspire-dexterous-hand-teleop)
-![Python](https://img.shields.io/badge/python-3.14-blue)
+![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 <table>
@@ -33,7 +32,7 @@ fitted MuJoCo twin — with policies that run on the physical hand from a scene 
 
 | Highlight | Result |
 | --- | --- |
-| RL grasp on the real hand | **12 / 12** — `grasp_20261212_125402`, palm camera |
+| RL grasp on the real hand | **26 / 26** on three cans, three sessions — palm camera |
 | Imitation (Red Bull can) | **25 / 33** with ACT |
 | Camera → motion | **215 ms** median @ 30 fps |
 
@@ -47,7 +46,7 @@ fitted MuJoCo twin — with policies that run on the physical hand from a scene 
 
 ## Quick start
 
-**Linux** and **[uv](https://docs.astral.sh/uv/)** (Python 3.14; uv can install it for you).
+**Linux** and **[uv](https://docs.astral.sh/uv/)** (Python 3.12, 3.13 or 3.14; uv can install it for you).
 
 ```bash
 git clone https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop
@@ -108,7 +107,7 @@ Measured on an Inspire RH56 over a CH340 USB–RS485 adapter
 | Camera → motion | 215 ms median at 30 fps (21 ms software) |
 | Twin vs teleop | 39–40 mean angle error on 0…1000 scale |
 | Imitation (Red Bull can) | 25 / 33 tries — [details](docs/learning.md#running-a-policy) |
-| RL grasp `grasp_20261212_125402` | 12 / 12 tries — hand-only obs + palm camera — [details](docs/twin.md#running-on-the-hand) |
+| RL grasp `grasp_20261212_125402` | 26 / 26 tries on three cans in three sessions (lighting and background changed) — hand-only obs + palm camera — [details](docs/twin.md#running-on-the-hand) |
 
 Release history: [CHANGELOG.md](CHANGELOG.md).
 
@@ -124,14 +123,7 @@ Release history: [CHANGELOG.md](CHANGELOG.md).
 
 Licensed under **[Apache License 2.0](LICENSE)** — commercial use allowed. Redistribution
 must include [LICENSE](LICENSE) and [NOTICE](NOTICE) (copyright and **Airuxn** attribution).
-
-**If you use this project** in a paper, product, demo or fork, please:
-
-1. Keep the LICENSE and NOTICE files (or the same attribution text) with your distribution.
-2. Link to **https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop** in docs, README or
-   credits (same as other Apache robotics projects).
-3. For academic work, cite via [CITATION.cff](CITATION.cff) (GitHub shows a *Cite this repository*
-   button).
+For academic work, cite via [CITATION.cff](CITATION.cff).
 
 <details>
 <summary><b>Third-party components</b></summary>
@@ -151,8 +143,7 @@ Hardware setup and measurements: [docs/hardware.md](docs/hardware.md).
 
 <div align="center">
 
-⭐ **If this project helped you, please star the repo** — it helps others discover the work and
-keeps development visible.
+⭐ **If this project has been useful, please star the repo.**
 
 [![Star on GitHub](https://img.shields.io/github/stars/Airuxn/airux-inspire-dexterous-hand-teleop?style=social&label=Star)](https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop)
 

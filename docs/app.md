@@ -79,6 +79,7 @@ The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens st
     readings per frame under `hand_tries/`.
     Measured on the physical hand with `grasp_20261212_125402` / `best.npz` (2026-12-14):
     12 of 12 tries marked success on the Red Bull can (median try 7.3 s, peak finger force
-    657–1244 g, Gentle grip off). Results:
+    657–1244 g, Gentle grip off); with an orange can and a red can in two later sessions,
+    26 of 26 ([twin.md](twin.md#running-on-the-hand)). Results:
     `~/.local/share/airux-inspire-dexterous-hand-teleop/rl/grasp_20261212_125402/hand_trials.csv`.
 

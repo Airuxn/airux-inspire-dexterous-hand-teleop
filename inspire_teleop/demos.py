@@ -54,7 +54,7 @@ def load_settings(config_dir: Path) -> dict:
     """The app's choices kept in `settings.json`; empty when missing or damaged."""
     try:
         settings = json.loads((config_dir / SETTINGS_FILE).read_text())
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
     return settings if isinstance(settings, dict) else {}
 
@@ -71,7 +71,7 @@ def load_demo_dir(config_dir: Path) -> Path:
     """The demonstration folder chosen in the app, else the default."""
     try:
         return Path(load_settings(config_dir)["demo_dir"])
-    except KeyError, TypeError:
+    except (KeyError, TypeError):
         return default_demo_dir()
 
 
@@ -109,7 +109,7 @@ class EpisodeRecorder(threading.Thread):
         self._last_t = 0.0
         self._writer: cv2.VideoWriter | None = None
         self._size: tuple[int, int] | None = None
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         folder.mkdir(parents=True)
         self._csv_file = (folder / "frames.csv").open("w", buffering=1, newline="")
         self._csv = csv.writer(self._csv_file)
@@ -122,7 +122,7 @@ class EpisodeRecorder(threading.Thread):
     def run(self) -> None:
         seq = 0
         try:
-            while not self._stop.is_set():
+            while not self._stop_event.is_set():
                 try:
                     frame, t, seq = self.camera.read(seq, timeout=0.2)
                 except TimeoutError:
@@ -150,7 +150,7 @@ class EpisodeRecorder(threading.Thread):
     def finish(self, success: bool | None, note: str = "") -> Path | None:
         """Stop recording; keep the episode with its outcome, or delete it when `success` is
         None. Returns the episode folder if it was kept."""
-        self._stop.set()
+        self._stop_event.set()
         self.join(timeout=2.0)
         if self._writer is not None:
             self._writer.release()

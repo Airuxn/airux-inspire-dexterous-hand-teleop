@@ -369,7 +369,7 @@ class TeleopSession:
         link.read_always = False
         try:
             hand.open_all()
-        except ModbusError, OSError:
+        except (ModbusError, OSError):
             pass
 
     def _check_policy(self) -> None:
@@ -409,7 +409,7 @@ class TeleopSession:
             hand_id = hand.hand_id()
             hand.set_speeds(self.speed)
             hand.set_forces(self.force)
-        except ModbusError, OSError:
+        except (ModbusError, OSError):
             _close_quietly(hand)
             raise
         self.hand, self.mock, self.twin = hand, mock, twin
@@ -435,7 +435,7 @@ class TeleopSession:
             if not (link is not None and link.lost):
                 try:
                     hand.open_all()
-                except ModbusError, OSError:
+                except (ModbusError, OSError):
                     pass
             _close_quietly(hand)
 

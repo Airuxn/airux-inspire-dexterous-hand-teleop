@@ -377,8 +377,11 @@ is written to `hand_tries/<time>/try_NNN/` next to the run: `scene.avi` and `fra
 camera's readings, angles, forces and targets per frame), to measure how late and how
 reliably the camera sees the object.
 
-On the physical Inspire RH56, run `grasp_20261212_125402` (`best.npz`, hand-only) reached **12 of
-12** marked successes on the Red Bull can on 2026-12-14 (`hand_trials.csv` under the run folder).
+On the physical Inspire RH56, run `grasp_20261212_125402` (`best.npz`, hand-only) reached **26 of
+26** marked successes on three cans in three sessions (`hand_trials.csv` under the run folder):
+12 on the Red Bull can on the morning of 2026-12-14, 4 on an orange can that evening under
+different lighting, and 10 on a red can against a white background on 2026-12-15. Median try
+8.9 s, peak finger force 657–1288 g, Gentle grip off.
 
 A system suspend while the GPU is in use ended in a GPU fault that needed a reboot (NVIDIA Xid
 31, twice); start long runs with `systemd-inhibit --what=sleep:idle:handle-lid-switch`.

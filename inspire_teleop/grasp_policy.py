@@ -130,7 +130,7 @@ class GraspRunner(threading.Thread):
         self.inference_ms = float("nan")
         self.palm: tuple[float, float, bool] = (0.0, 0.0, False)  # occupied, moving, seen
         self.tail: collections.deque[str] = collections.deque(maxlen=12)
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._reset = threading.Event()
         self._tries = 0
 
@@ -138,7 +138,7 @@ class GraspRunner(threading.Thread):
         self._reset.set()
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
         self.join(timeout=5.0)
 
     def run(self) -> None:
@@ -152,7 +152,7 @@ class GraspRunner(threading.Thread):
         self.controller.reset()
         self.submit(READY.copy())
         end, seq, frame = time.monotonic() + SETTLE_S, 0, None
-        while time.monotonic() < end and not self._stop.is_set():
+        while time.monotonic() < end and not self._stop_event.is_set():
             try:
                 frame, _, seq = self.camera.read(seq, timeout=0.5)
             except TimeoutError:
@@ -168,7 +168,7 @@ class GraspRunner(threading.Thread):
         self.ready = True
         self.tail.append(f"waiting for an object in the palm ({self.log_dir})")
         try:
-            while not self._stop.is_set():
+            while not self._stop_event.is_set():
                 if self._reset.is_set():
                     self._reset.clear()
                     log.close()
@@ -185,7 +185,7 @@ class GraspRunner(threading.Thread):
                 palm = self.watch.update(frame, t)
                 targets = self.controller.step(angles, forces, palm.seen, t)
                 self.inference_ms = (time.perf_counter() - start) * 1000.0
-                if self._stop.is_set():
+                if self._stop_event.is_set():
                     return
                 self.submit(targets)
                 self.steps += 1

@@ -26,6 +26,11 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    name: test (Python ${{ matrix.python-version }})
     permissions:
       contents: read
       id-token: write  # Codecov upload via OIDC, no token secret
@@ -35,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
       - name: System libraries for headless Qt, OpenCV, MediaPipe and MuJoCo rendering
         run: |
           sudo apt-get update -q
@@ -52,6 +57,7 @@ jobs:
           uv run pytest -q --cov --cov-report=term --cov-report=xml
           --cov-report=markdown-append:$GITHUB_STEP_SUMMARY
       - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.14'
         uses: codecov/codecov-action@v7
         with:
           files: coverage.xml
