@@ -620,7 +620,9 @@ def test_training_exports_then_trains(qapp, window, demo_root, monkeypatch):
     win.train.train_btn.click()
     assert "Exporting the episodes of 'hold can'" in log_text(win)
     assert not win.train.train_task.isEnabled() and win.train.train_stop_btn.isEnabled()
-    assert pump(qapp, lambda: "Exporting episode 2/2" in win.train.train_status.text())
+    # the export's own status lasts only until training starts: on a busy runner a poll can
+    # miss it, so it is checked as it starts and the count in the log
+    assert "Exporting episode 0/2" in win.train.train_status.text()
     assert pump(qapp, lambda: "Exported 2 episodes; training starts." in log_text(win))
     assert pump(qapp, lambda: "Training step" in win.train.train_status.text())
     assert pump(qapp, lambda: "Training finished. The policy is in" in log_text(win))
@@ -890,6 +892,20 @@ def test_learning_steps_open_in_their_own_window(qapp, window):
     window.rl_window.close()
 
 
+def test_model_based_grasp_planning_opens_from_its_own_button(qapp, window):
+    boxes = window.findChildren(QtWidgets.QGroupBox)
+    for n in ("11", "12", "13"):
+        assert next(b for b in boxes if b.title().startswith(f"{n}  ")).window() is window.mb_window
+    assert not window.mb_window.isVisible()
+    assert window.planning.camera is None, "the depth camera stays off until started"
+    buttons = {b.text(): b for b in window.findChildren(QtWidgets.QPushButton)}
+    buttons["Model-based grasp planning"].click()
+    assert window.mb_window.isVisible()
+    assert pump(qapp, lambda: not window.hand_eye.calibrate_btn.isEnabled())
+    assert not window.grip.watch_btn.isEnabled(), "nothing to watch without camera and calibration"
+    window.mb_window.close()
+
+
 def fake_rl(monkeypatch, code: str, watch: str = "") -> None:
     import sys
 
@@ -910,7 +926,7 @@ print(f"run {run}; 40 training and 13 evaluation handovers", flush=True)
 time.sleep(0.3)
 print("train: 31 of 40 handovers can be held", flush=True)
 time.sleep(0.3)
-rows = []
+rows, lines = [], []
 for i, ok in ((1, None), (2, 0.08), (3, 0.23)):
     line = f"it {i}/3 steps {i * 0.1:.1f}M 2,500/s support 0.00 train ok 0.01 drop 0.50"
     row = {"iteration": i, "steps": i * 100000}
@@ -920,8 +936,13 @@ for i, ok in ((1, None), (2, 0.08), (3, 0.23)):
         (run / "policy.pt").write_bytes(b"")
     rows.append(row)
     (run / "progress.json").write_text(json.dumps(rows))
-    print(line, flush=True)
-    time.sleep(0.2)
+    lines.append(line)
+    if i == 1:
+        print(line, flush=True)
+        time.sleep(0.2)
+# both tests in one write: each is logged
+print("\\n".join(lines[1:]), flush=True)
+time.sleep(0.2)
 (run / "evaluation.json").write_text(json.dumps({"cpu": {"success_rate": 0.2}}))
 """
 

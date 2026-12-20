@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import os
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -28,10 +29,15 @@ class TwinRenderer:
         self.camera.lookat[:] = [0.01, 0.0, 0.17]
         self.camera.distance, self.camera.azimuth, self.camera.elevation = 0.24, 150.0, -15.0
 
-    def render(self, angles: npt.ArrayLike) -> np.ndarray:
-        """RGB image (height x width x 3, uint8) of the hand at `angles` (NaN = open)."""
+    def render(
+        self, angles: npt.ArrayLike, decorate: Callable[[Any], None] | None = None
+    ) -> np.ndarray:
+        """RGB image (height x width x 3, uint8) of the hand at `angles` (NaN = open);
+        `decorate(scene)` may add geoms (an `MjvScene`) before it is drawn."""
         set_pose(self.model, self.data, angles)
         self.renderer.update_scene(self.data, self.camera)
+        if decorate is not None:
+            decorate(self.renderer.scene)
         return self.renderer.render()
 
     def orbit(self, dx: float, dy: float) -> None:

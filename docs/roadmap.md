@@ -13,5 +13,17 @@
 ## Open
 
 - [ ] Fine-tune and polish the app (structure, UX, docs)
+- [x] Model-based grasp planning in the twin from the fully open hand, any rigid shape
+  (convex parts), measured by simulated depth cameras: with the best try sent when refused,
+  32 of 60 held with two cameras and 25 with one where the real one is, against 21–22 with
+  one fixed grip ([planning.md](planning.md))
+- [x] Depth camera (RealSense D435i) and marker-free camera-to-hand calibration on the real
+  hand; app steps 11–13 behind **Model-based grasp planning**
+- [x] The first grip that holds in the twin (0.4–0.8 s in the app) and a tip pinch, without
+  planning, for something thin where the thumb and index tips meet
+- [ ] Planned grips on real objects, measured against the twin's prediction
+- [ ] A calibration that finds the same camera pose every time (four on one day spread
+  100 mm sideways)
+- [ ] The object's hidden back with one camera
 
 Release notes: [CHANGELOG.md](../CHANGELOG.md).

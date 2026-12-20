@@ -5,6 +5,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Model-based grasp planning as an extra feature: a depth camera measures what is held in front
+of the hand, the MuJoCo twin tries grips on that shape and the real hand runs one
+([docs/planning.md](docs/planning.md)).
+
+### Added
+
+- `inspire_teleop/planning/`: objects as any rigid shape (convex parts), the twin scene with
+  a holder that hands the object over, 90 candidate grips, the planner and its benchmark
+  (`scripts/evaluate_planner.py`), the handover viewer (`scripts/show_plan.py`) and depth
+  perception from simulated cameras.
+- App steps 11–13 behind **Model-based grasp planning**: the RealSense depth camera
+  (`--extra camera`), marker-free calibration of the camera to the hand from four poses, and
+  watching: an object held still for 0.5 s is measured, planned and gripped.
+- The first grip that holds (`Search`): grips in the order they held other handovers
+  (`grip_order.json`, `scripts/rank_grips.py`), 12 at a time, at most 36; in the app 0.4–0.8 s
+  when one holds in the twin.
+- The tip pinch: something at most 8 mm thick where the thumb and index tips meet is pinched
+  with the pinch assist's pose (thumb first, then the index), without planning; cans and
+  bottles through that spot go to the planner.
+- `TwinRenderer.render` takes a `decorate` callback that adds geoms to the scene.
+
+### Fixed
+
+- RL training in the app: when two simulation tests arrived in one read of the output, only
+  the last was logged.
+- An episode's `meta.json` is written to a temporary file and renamed, so a reader never
+  sees it half written.
+- `docs/app.md` linked the GPU training section through a wrong relative path.
+
 ## [0.18.2] - 2026-12-19
 
 Support Python 3.12 and 3.13, split the desktop app into one panel per step, test its error

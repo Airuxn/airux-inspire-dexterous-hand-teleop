@@ -163,9 +163,7 @@ class SimTrainPanel(Panel):
         before = len(self.rl_progress_data.evals)
         self.rl_progress_data.feed(text)
         self.rl_tail.extend(output_lines(text))
-        evals = self.rl_progress_data.evals
-        if len(evals) > before:
-            steps, held = evals[-1]
+        for steps, held in self.rl_progress_data.evals[before:]:
             self.log(f"Simulation test at {steps:.1f}M steps: {held:.0%} held.")
 
     def _finished(self, code: int, status: QProcess.ExitStatus) -> None:

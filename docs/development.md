@@ -33,7 +33,10 @@ inspire_teleop/
   app.py         Qt desktop app: main window, refresh loop, crash reporting
   ui/            the app's widgets and one panel per numbered step: hand (1, 3),
                  cameras (2), calibration (4), teleop (5), imitation (6–8),
-                 reinforcement (9–10); style and helpers are shared
+                 reinforcement (9–10), planning (11–13); style and helpers are shared
+  planning/      model-based grasp planning: objects, the twin scene, grips and the
+                 planner, depth perception, RealSense reader, camera-to-hand calibration,
+                 live detection, the tip pinch and grips on the real hand
   teleop.py      minimal OpenCV window for `run` and `calibrate`
   cli.py         `airux-inspire-teleop` command line
   paths.py       XDG config, data and cache paths (`airux-inspire-dexterous-hand-teleop`, legacy fallback)

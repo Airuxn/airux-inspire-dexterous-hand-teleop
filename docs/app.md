@@ -8,8 +8,9 @@ uv run airux-inspire-teleop app
 ```
 
 
-The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens steps 6–8 and
-*Reinforcement Learning* opens steps 9–10, each in a window of its own:
+The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens steps 6–8,
+*Reinforcement Learning* steps 9–10 and *Model-based grasp planning* steps 11–13, each in a
+window of its own:
 
 1. **Connect the hand.** The CH340 adapter is preselected; tick *Simulated hand* to try
    everything without hardware. With the `sim` extra installed, the simulated hand is the
@@ -69,7 +70,7 @@ The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens st
    (the default) the policy sees only what the hand measures plus when the scene camera saw
    the object in the palm, and is saved as `best.npz` for step 10; otherwise it also uses
    where the can is, which only the simulation knows (see
-   [Training on the GPU](docs/twin.md#training-on-the-gpu)).
+   [Training on the GPU](twin.md#training-on-the-gpu)).
 10. **Run a policy.** Fix the scene camera so it films the palm from the front, pick a
     policy from step 9 or the scripted pinch, and press *Run policy*. The hand opens to
     the ready pose and the camera pictures the empty palm; lay the object in the palm and
@@ -82,4 +83,18 @@ The sidebar walks through steps 1–5. Below them, *Imitation Learning* opens st
     657–1244 g, Gentle grip off); with an orange can and a red can in two later sessions,
     26 of 26 ([twin.md](twin.md#running-on-the-hand)). Results:
     `~/.local/share/airux-inspire-dexterous-hand-teleop/rl/grasp_20261212_125402/hand_trials.csv`.
+11. **Depth camera** (model-based grasp planning: nothing is learned; the twin tries grips
+    on the shape the camera measures). Needs an Intel RealSense (tested: D435i on USB 3)
+    and `uv sync --extra sim --extra camera`. *Start depth camera* shows its colour image;
+    orange is what it finds in front of the open hand.
+12. **Calibrate the camera to the hand.** With nothing in front of the hand, *Calibrate*
+    moves it slowly through four poses and fits the twin to the depth images: no marker.
+    The log gives where the camera sits and how well the twin fits; green dots show the
+    fitted twin on the image. *Retake reference only* retakes the image of the hand alone.
+13. **Grip what you hand over.** *Start watching*, then hold an object in front of the open
+    hand and keep it still for half a second. Something thin (up to 8 mm) where the thumb
+    and index tips meet is pinched tip to tip at once; anything else is measured and the
+    twin tries grips on it until one holds, which the hand then runs (*Grip automatically
+    once planned*, or *Grip now*). *Open hand* lets go; the next object is taken once the
+    space in front of the hand is empty. Details: [planning.md](planning.md#on-the-real-hand-app-steps-1113).
 

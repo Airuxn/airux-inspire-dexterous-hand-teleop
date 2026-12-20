@@ -1,7 +1,7 @@
 [project]
 name = "airux-inspire-dexterous-hand-teleop"
 version = "0.18.2"
-description = "Inspire RH56 dexterous hand — webcam teleoperation, LeRobot demonstrations, ACT imitation learning, MuJoCo twin and RL with policies on hardware."
+description = "Inspire RH56 dexterous hand — webcam teleoperation, LeRobot demonstrations, ACT imitation learning, MuJoCo twin and RL with policies on hardware, and model-based grasp planning from a depth camera."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Michaël Vander Haegen" }]
@@ -11,6 +11,7 @@ keywords = [
     "teleoperation",
     "imitation-learning",
     "reinforcement-learning",
+    "grasp-planning",
     "dexterous-manipulation",
     "hand-tracking",
     "retargeting",
@@ -45,6 +46,8 @@ dependencies = [
 [project.optional-dependencies]
 # MuJoCo digital twin (inspire_teleop.twin.mujoco_twin)
 sim = ["mujoco>=3.3"]
+# Intel RealSense depth camera for grasp planning on the real hand
+camera = ["pyrealsense2>=2.55"]
 
 [project.urls]
 Repository = "https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop"

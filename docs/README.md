@@ -16,6 +16,7 @@ uv run airux-inspire-teleop app    # start here
 | [architecture.md](architecture.md) | Pipeline, retargeting, pinch assist, driver, measurements summary |
 | [hardware.md](hardware.md) | Wiring, registers, benchmarks on the physical hand |
 | [twin.md](twin.md) | MuJoCo twin, system ID, GPU RL, running `best.npz` on the hand |
+| [planning.md](planning.md) | Model-based grasp planning: depth camera, calibration, grips in the twin, tip pinch |
 | [development.md](development.md) | Source layout, tests, CI |
 | [roadmap.md](roadmap.md) | Shipped work and open items |
 

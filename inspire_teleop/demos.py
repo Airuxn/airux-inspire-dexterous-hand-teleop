@@ -176,7 +176,11 @@ class EpisodeRecorder(threading.Thread):
             "action_names": ACTION_NAMES,
             "units": "angles and targets 0 (closed) .. 1000 (open); forces in grams",
         }
-        (self.folder / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+        # written whole, then renamed: the app lists episodes by their meta.json while this
+        # thread may still be finishing one
+        tmp = self.folder / "meta.json.tmp"
+        tmp.write_text(json.dumps(meta, indent=2) + "\n")
+        tmp.replace(self.folder / "meta.json")
         return self.folder
 
 

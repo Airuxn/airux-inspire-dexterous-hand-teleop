@@ -52,9 +52,9 @@ fi
 echo "Using Python $PYTHON"
 
 if [[ "${1:-}" == "--editable" ]]; then
-    uv tool install --force --python "$PYTHON" --editable "$REPO[sim]"
+    uv tool install --force --python "$PYTHON" --editable "$REPO[sim,camera]"
 else
-    uv tool install --force --python "$PYTHON" "$REPO[sim]"
+    uv tool install --force --python "$PYTHON" "$REPO[sim,camera]"
 fi
 
 BIN="$(uv tool dir --bin)/airux-inspire-teleop"

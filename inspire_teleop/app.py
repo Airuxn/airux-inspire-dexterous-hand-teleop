@@ -35,6 +35,7 @@ from .ui.calibration import CalibrationPanel
 from .ui.cameras import CamerasPanel
 from .ui.hand import ConnectionPanel, HandTestPanel
 from .ui.imitation import PolicyPanel, RecordPanel, TrainPanel
+from .ui.planning import CalibratePanel, DepthCameraPanel, GraspPlanning, GripPanel
 from .ui.reinforcement import GraspPanel, SimTrainPanel
 from .ui.style import dark_palette, section
 from .ui.teleop import TeleopPanel
@@ -72,6 +73,10 @@ class MainWindow(QMainWindow):
         self.record.count_episodes()
         self.grasp = GraspPanel(session, log)
         self.sim = SimTrainPanel(session, log, trained=self.grasp.find_models)
+        self.planning = GraspPlanning(session, log)
+        self.depth_camera = DepthCameraPanel(session, log, self.planning)
+        self.hand_eye = CalibratePanel(session, log, self.planning)
+        self.grip = GripPanel(session, log, self.planning)
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -119,6 +124,7 @@ class MainWindow(QMainWindow):
 
         self.il_window = StepsWindow(self, "Imitation learning · Inspire Hand Teleop")
         self.rl_window = StepsWindow(self, "Reinforcement learning · Inspire Hand Teleop")
+        self.mb_window = StepsWindow(self, "Model-based grasp planning · Inspire Hand Teleop")
         row = QHBoxLayout()
         for text, window, tip in (
             ("Imitation Learning", self.il_window, "Record demonstrations, train, run (6–8)."),
@@ -131,6 +137,12 @@ class MainWindow(QMainWindow):
             b.clicked.connect(window.bring_up)
             row.addWidget(b)
         col.addLayout(row)
+        b = QPushButton("Model-based grasp planning")
+        b.setMinimumHeight(44)
+        b.setStyleSheet("font-size:14px; font-weight:bold;")
+        b.setToolTip("Depth camera measures the object, the twin plans the grip (11–13).")
+        b.clicked.connect(self.mb_window.bring_up)
+        col.addWidget(b)
 
         self.il_window.col.addWidget(
             section(
@@ -153,6 +165,16 @@ class MainWindow(QMainWindow):
         for step in (self.sim, self.grasp):
             self.rl_window.col.addWidget(step)
         self.rl_window.finish()
+        self.mb_window.col.addWidget(
+            section(
+                "Model-based grasp planning (steps 11–13)",
+                "Nothing learned: a depth camera measures the object you hand over, the twin "
+                "tries every grip on exactly that shape and the hand runs the one that held.",
+            )
+        )
+        for step in (self.depth_camera, self.hand_eye, self.grip):
+            self.mb_window.col.addWidget(step)
+        self.mb_window.finish()
 
         col.addWidget(self.stats)
         col.addWidget(self.log_view, stretch=1)
@@ -221,6 +243,9 @@ class MainWindow(QMainWindow):
             self.record,
             self.policy,
             self.grasp,
+            self.depth_camera,
+            self.hand_eye,
+            self.grip,
         ):
             step.refresh(snap)
         self.train.refresh()
@@ -240,6 +265,7 @@ class MainWindow(QMainWindow):
         self.timer.stop()
         self.train.close_process()
         self.sim.close_processes()
+        self.planning.close()
         self.session.close()
         if self.twin_view is not None:
             self.twin_view.close_renderer()
