@@ -2,7 +2,7 @@
 
 # airux-inspire-dexterous-hand-teleop
 
-### Teleoperate, collect data, train & deploy policies and grasp planning on the Inspire RH56
+### Teleoperate, collect data, train & deploy policies + grasp planning on the Inspire RH56
 
 <sub>By <a href="https://github.com/Airuxn">Airuxn</a> · CLI: <code>airux-inspire-teleop</code></sub>
 
