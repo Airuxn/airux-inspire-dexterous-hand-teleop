@@ -33,7 +33,7 @@ Webcam-based hand tracking, low-latency Modbus control, human demonstration capt
 | Highlight | Result |
 | --- | --- |
 | RL grasp on the real hand | **26 / 26** on three cans, three sessions — palm camera |
-| Imitation (Red Bull can) | **25 / 33** with ACT |
+| IL grasp on the real hand | **25 / 33** with ACT |
 | Camera → motion | **215 ms** median @ 30 fps |
 
 <br />
