@@ -21,6 +21,7 @@ from .style import MUTED, dot, hint, run_style, wrapped
 from .widgets import TwinView, VideoView, _pixmap
 
 AGAIN = "Take it away; it watches again once the space in front of the hand is empty."
+HOLD_S = 3.0  # seconds the hand keeps a grasp, then it opens and watches again
 OPEN_ENOUGH = 900  # every actuator at least this open: the reference image applies
 SHOW_POINTS = 400  # live points drawn in the twin view
 ORANGE_RGBA = np.array([1.0, 0.55, 0.1, 1.0], np.float32)
@@ -137,10 +138,13 @@ class GraspPlanning:
         self.calibrating: Job | None = None
         self.planning: Job | None = None
         self.holding = False
+        self._held_since = 0.0  # monotonic time the grasp finished; 0 until then
+        self._traced = 0.0  # frame time of the last `watch_trace.log` line
         self._armed = True  # the zone was empty since the last grip
         self._paused = False  # a calibration reads the camera itself
         self._steady: Any = None
         self._pending: Any = None  # a planned grip waiting for "Grip now"
+        self._planned_points = np.zeros((0, 3))  # what the last plan measured
         self._hold_overlay = 0.0  # the calibration overlay stays up until then
         self._messages: queue.Queue[str] = queue.Queue()
         self._last_snap = Snapshot()
@@ -168,9 +172,11 @@ class GraspPlanning:
             return
 
         def work() -> None:
+            from ..planning.live import _finger_sweeps
             from ..planning.planner import warm
 
             rig.prepare()
+            _finger_sweeps()
             warm()
 
         threading.Thread(target=work, daemon=True).start()
@@ -335,12 +341,17 @@ class GraspPlanning:
         from ..planning.live import Steady
 
         self.watching = on
+        if on:
+            (planning_dir() / "watch_trace.log").unlink(missing_ok=True)
         self._steady = Steady()
         self._armed = True
+        if self.twin is not None:
+            self.twin.clear_shape()
         self.status = "Watching: hand an object to the open hand." if on else "Stopped watching."
         self.log(self.status)
 
     def release(self) -> None:
+        self._held_since = 0.0
         self.session.open_hand()
         self.holding = False
         self._armed = False
@@ -356,13 +367,33 @@ class GraspPlanning:
         return bool((actual >= OPEN_ENOUGH).all()) and not snap.busy
 
     def _plan(self, points: np.ndarray) -> None:
-        from ..planning.live import MIN_POINTS
+        from ..planning.live import (
+            MIN_POINTS,
+            PINCH_MIN_POINTS,
+            PINCH_RADIUS_M,
+            PINCH_SPOT,
+            THIN_M,
+            at_pinch_spot,
+            thickness_at_spot,
+        )
         from ..planning.perception import MASS_SCALE
         from ..planning.planner import Search, Uncertainty, plan
 
         rig = self.rig
         self.status = "Object steady: measuring and planning; keep holding it."
         self.log(self.status)
+        nearest = np.linalg.norm(points - PINCH_SPOT, axis=1).min() if len(points) else np.inf
+        self.log(
+            f"Pinch spot: {at_pinch_spot(points)} points within {PINCH_RADIUS_M * 1000:.0f} mm "
+            f"(pinched from {PINCH_MIN_POINTS}), nearest {nearest * 1000:.0f} mm away, "
+            f"{thickness_at_spot(points) * 1000:.0f} mm thick around it "
+            f"(pinched up to {THIN_M * 1000:.0f} mm)."
+        )
+        self._planned_points = points
+        try:
+            np.save(planning_dir() / "last_object.npy", points)
+        except OSError:
+            pass
 
         def work() -> Any:
             start = time.monotonic()
@@ -386,6 +417,7 @@ class GraspPlanning:
         self.status = AGAIN
         if job.error is not None:
             self.log(f"Planning failed: {job.error}")
+            self._retry()
             return
         shape, p, triangles, (t_measure, t_plan) = job.result
         if self.twin is not None:
@@ -399,18 +431,35 @@ class GraspPlanning:
         )
         if not p.fits:
             self.log("It does not fit in front of the open hand: not gripping.")
+            self._retry()
             return
         attempt = p.attempt
         if attempt is None:
             self.log("No grip held it in the twin: not gripping.")
+            self._retry()
             return
+        from ..planning.live import with_fingers_in_reach
+
         sure = "held in the twin" if p.best is not None else "best try"
+        grip = with_fingers_in_reach(attempt.grip, self._planned_points)
         self.log(f"Grip, {sure}: {attempt.grip.name}.")
+        if grip != attempt.grip:
+            self.log(f"Fingers where the camera sees the object: {grip.name}.")
         if self.auto_grip:
-            self.grip(attempt.grip)
+            self.grip(grip)
         else:
-            self._pending = attempt.grip
+            self._pending = grip
             self.status = "Planned: press Grip now."
+
+    def _retry(self) -> None:
+        """Nothing was gripped: plan again once the object has been in view for a new
+        `STEADY_S`, without waiting for the space to empty."""
+        from ..planning.live import STEADY_S, Steady
+
+        self._armed = True
+        self._steady = Steady()
+        self.status = f"Not gripped: trying again after {STEADY_S:g} s in view."
+        self.log(self.status)
 
     def grip(self, grip: Any = None) -> None:
         from ..planning.live import grip_on_hand
@@ -427,12 +476,21 @@ class GraspPlanning:
         def routine(hand: Any) -> None:
             forces = grip_on_hand(hand, grip, report=put)
             put("Holding. Forces (g, little to thumb): " + ", ".join(map(str, forces[:5])))
-            put("Let go of the object; press Open hand to release it.")
+            put(f"Holding {HOLD_S:g} s, then the hand opens.")
+
+        def finished(exc: Exception | None) -> None:
+            if exc:
+                self.holding = False
+                self._held_since = 0.0
+                put(f"Grip failed: {exc}")
+                return
+            self._held_since = time.monotonic()
 
         self.holding = True
+        self._held_since = 0.0
         self._armed = False
         self.status = "Gripping."
-        self.session.run_routine("grip", routine, lambda exc: exc and put(f"Grip failed: {exc}"))
+        self.session.run_routine("grip", routine, finished)
 
     # timer ------------------------------------------------------------
 
@@ -443,6 +501,14 @@ class GraspPlanning:
             self._calibration_done(self.calibrating)
         if self.planning is not None and self.planning.done:
             self._plan_done(self.planning)
+        if (
+            self.holding
+            and self._held_since
+            and not self.session.snapshot().busy
+            and time.monotonic() - self._held_since >= HOLD_S
+        ):
+            self.log(f"Held {HOLD_S:g} s.")
+            self.release()
         if self.camera is None:
             return
         frame = self.camera.poll()
@@ -460,6 +526,9 @@ class GraspPlanning:
         points = rig.object_points(frame.depth) if rig is not None and looking else np.zeros((0, 3))
         self.points = points
         self._show(frame, points)
+        if self.watching and frame.t - self._traced >= 1.0:
+            self._traced = frame.t
+            self._trace(snap, points, frame.t)
         if not looking or not self.watching or self.planning is not None:
             return
         from ..planning import live
@@ -468,22 +537,64 @@ class GraspPlanning:
         if not self._armed:
             if len(points) < live.MIN_POINTS and spot < live.PINCH_MIN_POINTS:
                 self._armed = True
+                self._pending = None
+                if self.twin is not None:
+                    self.twin.clear_shape()
                 self.status = "Watching: hand an object to the open hand."
             return
         at_spot = spot >= live.PINCH_MIN_POINTS
-        need = live.PINCH_MIN_POINTS if at_spot else live.MIN_POINTS
-        if self._steady is not None and self._steady.update(points, frame.t, need):
-            thick = live.thickness_at_spot(points) if at_spot else 0.0
-            if at_spot and thick <= live.THIN_M:
+        thick = live.thickness_at_spot(points) if at_spot else 0.0
+        # only a thin thing at the pinch spot is pinched from fewer points; the rest is planned
+        pinch = at_spot and thick <= live.THIN_M
+        need = live.PINCH_MIN_POINTS if pinch else live.MIN_POINTS
+        steady = self._steady is not None and self._steady.update(points, frame.t, need)
+        if len(points) and self._steady is not None:
+            still = self._steady.still_for(frame.t)
+            self.status = (
+                f"Watching: {len(points)} points in front of the hand (needs {need}), "
+                f"in view for {still:.1f} of {live.STEADY_S:g} s."
+            )
+        elif not len(points):
+            self.status = "Watching: hand an object to the open hand."
+        # a few stray points beside the fingers are no object: the last one's shape goes
+        if len(points) < live.MIN_POINTS and not pinch:
+            if self.twin is not None and len(self.twin.triangles):
+                self.twin.clear_shape()
+        if steady:
+            if pinch:
                 self._pinch(spot, thick)
             else:
-                if at_spot and len(points) >= live.MIN_POINTS:
+                if at_spot:
                     self.log(
                         f"At the pinch spot but {thick * 1000:.0f} mm thick there (pinched up "
                         f"to {live.THIN_M * 1000:.0f} mm): planning a grip instead."
                     )
-                if len(points) >= live.MIN_POINTS:
-                    self._plan(points)
+                self._plan(points)
+
+    def _trace(self, snap: Snapshot, points: np.ndarray, t: float) -> None:
+        """Once a second while watching, one line of what the loop decides on to
+        `watch_trace.log` (started afresh by *Start watching*), and the points to
+        `watch_points.npy`."""
+        from ..planning import live
+
+        spot = live.at_pinch_spot(points) if len(points) else 0
+        thick = live.thickness_at_spot(points) if spot >= live.PINCH_MIN_POINTS else 0.0
+        centre = np.median(points, axis=0) * 1000 if len(points) else np.full(3, np.nan)
+        still = self._steady.still_for(t) if self._steady is not None else 0.0
+        actual = np.nan_to_num(snap.actual, nan=-1).astype(int).tolist()
+        line = (
+            f"{time.strftime('%H:%M:%S')} points={len(points)} spot={spot} "
+            f"thick={thick * 1000:.0f}mm centre={np.round(centre).tolist()} still={still:.2f}s "
+            f"armed={self._armed} planning={self.planning is not None} holding={self.holding} "
+            f"connected={snap.connected} busy={snap.busy} actual={actual} "
+            f"status={self.status!r}\n"
+        )
+        try:
+            with open(planning_dir() / "watch_trace.log", "a") as f:
+                f.write(line)
+            np.save(planning_dir() / "watch_points.npy", points)
+        except OSError:
+            pass
 
     def _pinch(self, spot: int, thick: float) -> None:
         from ..planning.live import PINCH_RADIUS_M, TipPinch
@@ -610,7 +721,8 @@ class GripPanel(Panel):
                 "Hold the object still in front of the open palm for a second, your fingers "
                 "away from the camera's side (they would count as the object). The camera "
                 "measures it, the twin tries 90 grips on that shape and the hand runs the "
-                "best. Let go once it holds; Open hand releases it."
+                "best. It holds for 3 seconds, then opens and looks for the next object. "
+                "Open hand releases it sooner."
             )
         )
         gp.twin = ObjectTwinView()

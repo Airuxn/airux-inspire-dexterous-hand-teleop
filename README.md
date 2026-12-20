@@ -16,16 +16,18 @@ Webcam-based hand tracking, low-latency Modbus control, human demonstration capt
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/images/demo.mp4">
-        <img src="docs/images/demo.webp" width="95%" alt="Inspire RH56 on a desk mirroring the operator's hand">
+      <a href="docs/images/teleop.mp4">
+        <img src="docs/images/teleop.webp" width="95%" alt="Inspire RH56 on a desk mirroring the operator's hand">
       </a>
       <br />
       <sub><b>Teleoperation and data collection</b> — the desk hand follows your hand through webcam and collects data</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/rl_grasp.webp" width="95%" alt="RL grasp policy running on the physical Inspire hand">
+      <a href="docs/images/grasp_planning.mp4">
+        <img src="docs/images/grasp_planning.webp" width="95%" alt="Model-based grasp planning on the physical Inspire hand">
+      </a>
       <br />
-      <sub><b>Trained RL policy on hardware</b> — the hand grabs the can when the object is detected</sub>
+      <sub><b>Model-based grasp planning on hardware</b> — the depth camera measures the object you hand over, the twin plans the grip, and the hand performs the grip</sub>
     </td>
   </tr>
 </table>

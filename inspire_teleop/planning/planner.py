@@ -379,10 +379,20 @@ def open_clear(obj: ObjectSpec) -> bool:
     return not scene.touching()
 
 
+# an object held against the fingers measures into them; straight out of the palm it may move
+# this far (a big one handed over measured 15 mm into the open fingers)
+CLEAR_OUT_MAX = 0.030
+_OUT = [
+    np.array([x, 0.0, 0.0])
+    for x in np.arange(CLEAR_MAX + CLEAR_STEP, CLEAR_OUT_MAX + 1e-9, CLEAR_STEP)
+]
+
+
 def clear_of_hand(obj: ObjectSpec) -> ObjectSpec | None:
-    """`obj` moved the least it takes for the open hand to be clear of it, or None when that
-    is more than `CLEAR_MAX` (it does not fit in front of the hand)."""
-    for offset in _OFFSETS:
+    """`obj` moved the least it takes for the open hand to be clear of it: in any direction up
+    to `CLEAR_MAX`, then out of the palm up to `CLEAR_OUT_MAX`; None when neither clears it
+    (it does not fit in front of the hand)."""
+    for offset in (*_OFFSETS, *_OUT):
         moved = obj.moved(offset)
         if open_clear(moved):
             return moved

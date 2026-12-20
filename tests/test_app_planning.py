@@ -232,6 +232,17 @@ def test_no_grip_is_sent_when_nothing_held_in_the_twin(
     camera.objects = ball()
     assert pump(qapp, lambda: said in log(win), timeout=30)
     assert not win.planning.holding
+    if kwargs.get("fits", True):
+        assert len(win.planning.twin.triangles) > 0, "the measured shape is drawn"
+    assert "Not gripped: trying again after 0.5 s in view." in log(win)
+    assert pump(qapp, lambda: log(win).count(said) >= 2, timeout=30), "planned again"
+    # the object leaves, a few stray points stay: the shape goes all the same
+    camera.objects = 0.004 * (ball() - BALL_CENTRE) / 0.025 + BALL_CENTRE
+    gp = win.planning
+    assert pump(qapp, lambda: gp.planning is None and 0 < len(gp.points) < live.MIN_POINTS)
+    assert pump(qapp, lambda: len(gp.twin.triangles) == 0), "gone with only stray points"
+    camera.objects = np.zeros((0, 3))
+    assert pump(qapp, lambda: gp.status == "Watching: hand an object to the open hand.")
 
 
 def test_a_best_try_waits_for_grip_now_without_auto_grip(qapp, win, camera, monkeypatch):
@@ -242,7 +253,9 @@ def test_a_best_try_waits_for_grip_now_without_auto_grip(qapp, win, camera, monk
     camera.objects = ball()
     assert pump(qapp, lambda: "Grip, best try: " in log(win), timeout=30)
     assert "Planned: press Grip now." in win.planning.status
-    assert win.planning._pending == grip
+    # the ball is in front of every finger: little, ring and middle all close
+    assert win.planning._pending == Grip(grip.rotate, (True, True, True))
+    assert "Fingers where the camera sees the object: thumb+index+middle+ring+little" in log(win)
     assert not win.grip.grip_btn.isEnabled(), "no hand connected"
     win.planning.grip()
     assert "No hand connected (step 1): the grip is not sent." in log(win)
@@ -265,6 +278,52 @@ def test_a_sheet_at_the_pinch_spot_is_pinched_without_planning(qapp, win, camera
     assert "Measured:" not in log(win)
 
 
+def test_a_grasp_opens_after_three_seconds_and_watches_again(qapp, win, camera, monkeypatch):
+    assert planning_ui.HOLD_S == 3.0
+    monkeypatch.setattr(planning_ui, "HOLD_S", 0.4)
+    fake_plan(monkeypatch)
+    calibrated(qapp, win)
+    connect_mock_hand(qapp, win)
+    win.planning.set_watching(True)
+    camera.objects = ball()
+    assert pump(qapp, lambda: "Holding. Forces" in log(win), timeout=30)
+    assert win.planning.holding
+    assert pump(qapp, lambda: "Hand opened" in log(win), timeout=5)
+    assert "Held 0.4 s." in log(win)
+    assert not win.planning.holding
+    # still the same object in front of the open hand: no second grip until it is gone
+    assert pump(qapp, lambda: len(win.planning.points) >= live.MIN_POINTS)
+    for _ in range(int(live.STEADY_S * 60)):
+        qapp.processEvents()
+        time.sleep(0.02)
+    assert win.planning.planning is None and not win.planning._armed
+    assert log(win).count("Holding. Forces") == 1
+    camera.objects = np.zeros((0, 3))
+    assert pump(qapp, lambda: win.planning._armed)
+    camera.objects = ball()
+    assert pump(qapp, lambda: log(win).count("Holding. Forces") == 2, timeout=30)
+
+
+def test_a_grip_that_fails_on_the_hand_is_logged_and_not_held(
+    qapp, win, camera, monkeypatch, tmp_path
+):
+    fake_plan(monkeypatch)
+    calibrated(qapp, win)
+    connect_mock_hand(qapp, win)
+
+    def broken(hand, grip, report=print, **kwargs):
+        raise RuntimeError("no reply from the hand")
+
+    monkeypatch.setattr(live, "grip_on_hand", broken)
+    # the measured points cannot be saved: planning goes on without them
+    monkeypatch.setattr(planning_ui, "planning_dir", lambda: tmp_path / "missing")
+    win.planning.set_watching(True)
+    camera.objects = ball()
+    assert pump(qapp, lambda: "Grip failed: no reply from the hand" in log(win), timeout=30)
+    assert not win.planning.holding and not win.planning._held_since
+    assert not (tmp_path / "missing").exists()
+
+
 def test_without_auto_grip_the_pinch_waits_for_grip_now(qapp, win, camera):
     calibrated(qapp, win)
     win.grip.auto.setChecked(False)
@@ -275,6 +334,23 @@ def test_without_auto_grip_the_pinch_waits_for_grip_now(qapp, win, camera):
     assert pump(qapp, lambda: "pinching, no planning" in log(win), timeout=20)
     assert "Planned: press Grip now." in win.planning.status
     assert win.planning._pending == live.TipPinch()
+
+
+def test_a_small_thick_thing_at_the_pinch_spot_waits_for_enough_points(
+    qapp, win, camera, monkeypatch
+):
+    calibrated(qapp, win)
+    monkeypatch.setattr(live, "thickness_at_spot", lambda points: 0.02)
+    win.planning.set_watching(True)
+    side = np.linspace(-0.008, 0.008, 40)
+    y, z = np.meshgrid(side, side)
+    camera.objects = live.PINCH_SPOT + np.column_stack([np.zeros(y.size), y.ravel(), z.ravel()])
+    gp = win.planning
+    assert pump(qapp, lambda: 0 < len(gp.points) < live.MIN_POINTS)
+    assert pump(qapp, lambda: f"(needs {live.MIN_POINTS})" in gp.status, timeout=5)
+    assert "pinching" not in log(win) and gp.planning is None
+    trace = planning_ui.planning_dir() / "watch_trace.log"
+    assert pump(qapp, trace.exists, timeout=3) and "armed=True" in trace.read_text()
 
 
 def test_without_a_camera_the_steps_do_nothing(qapp, win):

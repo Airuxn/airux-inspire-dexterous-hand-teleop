@@ -12,18 +12,18 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
-from functools import cached_property
+from dataclasses import dataclass, field, replace
+from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Protocol
 
 import numpy as np
 
 from ..pinch import PinchConfig
-from .handeye import CameraPose, hand_surface
+from .handeye import CameraPose, _nearest, hand_surface
 from .objects import PALM_X, ObjectSpec
 from .perception import View, from_points
-from .planner import CONTACT_G, OPEN, Grip, Timing
+from .planner import CONTACT_G, EXTRA_NAMES, OPEN, Grip, Timing
 from .realsense import Intrinsics
 
 NEARER_M = 0.008  # the D435i's depth noise at 25 cm is a few millimetres
@@ -34,8 +34,7 @@ ZONE = ((PALM_X, 0.16), (-0.07, 0.14), (0.07, 0.30))
 ZONE_LO, ZONE_HI = np.array([z[0] for z in ZONE]), np.array([z[1] for z in ZONE])
 VOXEL_M = 0.001  # the hand's surface is looked up at this resolution
 MIN_POINTS = 150  # fewer: nothing there
-STEADY_S = 0.5  # the object counts as handed over once it stays this long
-STEADY_M = 0.006  # within this of where it was
+STEADY_S = 0.5  # the object counts as handed over once it stays in view this long
 
 
 @dataclass
@@ -110,20 +109,25 @@ class Rig:
 
 
 class Steady:
-    """Whether the object's points have stayed put for `STEADY_S`."""
+    """Whether the camera has seen the object, at least `min_points` of it, in every frame
+    for `STEADY_S`. Where its points lie is not checked: on a held bottle the D435i saw 4000
+    to 12 700 points a frame and their median moved 19 mm a second (median of 105 s), so a
+    6 mm stillness test almost never passed."""
 
     def __init__(self) -> None:
         self._since: float | None = None
-        self._centre: np.ndarray | None = None
 
     def update(self, points: np.ndarray, t: float, min_points: int = MIN_POINTS) -> bool:
         if len(points) < min_points:
-            self._since = self._centre = None
+            self._since = None
             return False
-        centre = np.median(points, axis=0)
-        if self._centre is None or np.linalg.norm(centre - self._centre) > STEADY_M:
-            self._since, self._centre = t, centre
-        return self._since is not None and t - self._since >= STEADY_S
+        if self._since is None:
+            self._since = t
+        return t - self._since >= STEADY_S
+
+    def still_for(self, t: float) -> float:
+        """Seconds the object has been in view; 0 when too few points."""
+        return 0.0 if self._since is None else t - self._since
 
 
 TIMING = Timing()
@@ -167,6 +171,48 @@ def thickness_at_spot(points: np.ndarray) -> float:
     least = np.linalg.eigh(np.cov(near.T))[1][:, 0]
     lo, hi = np.percentile(near @ least, (5, 95))
     return float(hi - lo)
+
+
+REACH_M = 0.015  # an object point this near where a finger passes while closing is in its way
+REACH_MIN_POINTS = 30  # fewer in its way: the finger stays open
+
+
+@lru_cache(maxsize=1)
+def _finger_sweeps() -> tuple[np.ndarray, ...]:
+    """Surface points of little, ring and middle (`EXTRA_NAMES`) at closures from open to
+    closed, the rest of the hand open: where each passes while it closes."""
+    count, closures = 6000, np.linspace(OPEN, 0.0, 6)
+    still = hand_surface(np.full(6, OPEN), count)
+    sweeps = []
+    for actuator in range(len(EXTRA_NAMES)):
+        seen = []
+        for c in closures[1:]:
+            angles = np.full(6, OPEN)
+            angles[actuator] = c
+            moved = hand_surface(angles, count)
+            # the same seed samples the same surface spots: those that moved are this finger's
+            seen.append(moved[np.linalg.norm(moved - still, axis=1) > 1e-6])
+        sweeps.append(np.concatenate(seen))
+    return tuple(sweeps)
+
+
+def fingers_in_reach(points: np.ndarray) -> tuple[bool, bool, bool]:
+    """For little, ring and middle, whether the camera sees at least `REACH_MIN_POINTS` of
+    the object within `REACH_M` of where that finger passes while closing."""
+    if len(points) == 0:
+        return (False, False, False)
+    reach = []
+    for sweep in _finger_sweeps():
+        _, dist = _nearest(points, sweep)
+        reach.append(bool((dist <= REACH_M).sum() >= REACH_MIN_POINTS))
+    return (reach[0], reach[1], reach[2])
+
+
+def with_fingers_in_reach(grip: Grip, points: np.ndarray) -> Grip:
+    """`grip` closing little, ring and middle where the object is in their way
+    (`fingers_in_reach`) and leaving the others open."""
+    extras = fingers_in_reach(points)
+    return replace(grip, extras=extras, pinch_first=grip.pinch_first and any(extras))
 
 
 class Hand(Protocol):

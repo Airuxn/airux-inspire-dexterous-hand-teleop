@@ -11,13 +11,16 @@ of the hand, the MuJoCo twin tries grips on that shape and the real hand runs on
 
 ### Added
 
+- README landing videos: `docs/images/teleop.webp` / `teleop.mp4` (teleoperation) and
+  `grasp_planning.webp` / `grasp_planning.mp4` (model-based grasp planning on the hand).
+
 - `inspire_teleop/planning/`: objects as any rigid shape (convex parts), the twin scene with
   a holder that hands the object over, 90 candidate grips, the planner and its benchmark
   (`scripts/evaluate_planner.py`), the handover viewer (`scripts/show_plan.py`) and depth
   perception from simulated cameras.
 - App steps 11–13 behind **Model-based grasp planning**: the RealSense depth camera
   (`--extra camera`), marker-free calibration of the camera to the hand from four poses, and
-  watching: an object held still for 0.5 s is measured, planned and gripped.
+  watching: an object in view for 0.5 s is measured, planned and gripped.
 - The first grip that holds (`Search`): grips in the order they held other handovers
   (`grip_order.json`, `scripts/rank_grips.py`), 12 at a time, at most 36; in the app 0.4–0.8 s
   when one holds in the twin.
@@ -25,9 +28,27 @@ of the hand, the MuJoCo twin tries grips on that shape and the real hand runs on
   with the pinch assist's pose (thumb first, then the index), without planning; cans and
   bottles through that spot go to the planner.
 - `TwinRenderer.render` takes a `decorate` callback that adds geoms to the scene.
+- After a grasp, the hand holds for 3 seconds, then opens and watches for the next object.
+  *Open hand* still releases sooner.
+- Little, ring and middle close only where the depth camera sees the object in their way
+  (`live.fingers_in_reach`); thumb and index always close.
+- When nothing is gripped (it does not fit, no grip held, planning failed) the app plans
+  again once the object is in view for another 0.5 s, instead of waiting for it to be taken
+  away.
+- A held object no longer has to stay within 6 mm for 0.5 s before it is gripped, only in
+  view: on a held bottle the detected points' middle moved 19 mm a second, so the app kept
+  saying "Watching" while the twin showed the bottle. The shape of a gripped object no longer
+  stays on the twin when only a few stray points are left, and something thick at the pinch
+  spot with under 150 points now waits for more instead of stopping silently.
+- An object measured into the open fingers may move up to 30 mm out of the palm to fit
+  (was 10 mm in any direction only).
+- The log gives the points at the pinch spot and the thickness there for every plan, the
+  points are saved as `last_object.npy`, and the status line shows the points seen and how
+  long they stayed put.
 
 ### Fixed
 
+- The measured shape stayed drawn in the twin view after a plan that gripped nothing.
 - RL training in the app: when two simulation tests arrived in one read of the output, only
   the last was logged.
 - An episode's `meta.json` is written to a temporary file and renamed, so a reader never

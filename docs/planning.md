@@ -84,7 +84,9 @@ geoms: without it MuJoCo uses the larger of the two coefficients, the rubber's 1
 
 1. If the measured object touches the open hand, the measurement is off (it was handed over
    without touching): it moves to the nearest point, in any direction, on a 2 mm grid up to
-   10 mm away, where the open hand is clear. Otherwise it does not fit.
+   10 mm away, where the open hand is clear, and failing that straight out of the palm up to
+   30 mm (a big object held against the real fingers measured 15 mm into the open twin's).
+   Otherwise it does not fit.
 2. Every candidate runs once on the measurement, at the middle of the friction range (0.75;
    a camera does not measure friction).
 3. The 12 that held, the firmest first, run again on 3 perturbed copies: position
@@ -167,11 +169,22 @@ the camera's points to 1.8 mm. The open image is the reference of the hand alone
 box in front of the palm and more than 6 mm from the twin hand's surface, are the object (no
 object: 0–1 points per frame on the real camera). The hand's surface is looked up in a 1 mm
 voxel grid built once (6 ms a frame against 117 ms for the nearest twin point per pixel).
-Once at least 150 points stay within 6 mm for 0.5 s, it is measured, planned (first grip
-that holds) and gripped; the log gives the measuring and planning times. The twin view
-shows the points live and the measured shape. One plan per handover: the next waits until
-the space is empty again. The person's fingers count as the object: hold it from the side
-away from the camera.
+Once at least 150 points are seen in every frame for 0.5 s, it is measured, planned (first grip
+that holds) and gripped; the log gives the measuring and planning times, and how many points
+were at the pinch spot and how thick it was there (the points are saved as
+`last_object.npy`). The status line counts the points seen and how long they have stayed
+put. The twin view shows the points live and the measured shape.
+
+Of the planned grip, little, ring and middle close only where the camera sees the object
+in their way (`live.fingers_in_reach`): at least 30 of its points within 15 mm of where that
+finger passes while closing in the twin. The twin's own contacts did not tell this: a
+bottle held against the fingers had to move 18 mm out of the palm to fit, and there the
+twin's ring finger closed in front of it. Thumb and index always close.
+
+The hand holds for 3 seconds, then opens and watches again; the next object is taken once
+the space is empty. When nothing is gripped (it does not fit, no grip held, or planning
+failed) it plans again once the object has been still another 0.5 s. The person's fingers
+count as the object: hold it from the side away from the camera.
 
 **The tip pinch.** Something thin held where the thumb and index tips meet is pinched tip to
 tip at once, without planning (`live.TipPinch`): the pinch assist's pose from teleoperation

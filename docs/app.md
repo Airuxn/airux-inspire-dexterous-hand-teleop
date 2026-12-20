@@ -92,9 +92,12 @@ window of its own:
     The log gives where the camera sits and how well the twin fits; green dots show the
     fitted twin on the image. *Retake reference only* retakes the image of the hand alone.
 13. **Grip what you hand over.** *Start watching*, then hold an object in front of the open
-    hand and keep it still for half a second. Something thin (up to 8 mm) where the thumb
+    hand for half a second. Something thin (up to 8 mm) where the thumb
     and index tips meet is pinched tip to tip at once; anything else is measured and the
     twin tries grips on it until one holds, which the hand then runs (*Grip automatically
-    once planned*, or *Grip now*). *Open hand* lets go; the next object is taken once the
-    space in front of the hand is empty. Details: [planning.md](planning.md#on-the-real-hand-app-steps-1113).
+    once planned*, or *Grip now*); little, ring and middle close only where the camera
+    sees the object. The hand holds for 3 seconds, then opens on its own; *Open hand* lets
+    go sooner. The next object is taken once the space in front of the hand is empty; when
+    nothing was gripped it tries again once the object is in view for another half second.
+    Details: [planning.md](planning.md#on-the-real-hand-app-steps-1113).
 

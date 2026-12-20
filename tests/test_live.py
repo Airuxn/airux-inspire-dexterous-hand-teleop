@@ -102,14 +102,17 @@ def test_the_hand_lookup_matches_the_nearest_twin_point_away_from_its_edge():
     assert (dist < live.ON_HAND_M).sum() > 100, "the zone reaches the hand"
 
 
-def test_an_object_counts_as_handed_over_once_it_stays_put():
+def test_an_object_counts_as_handed_over_once_it_stays_in_view():
     steady = live.Steady()
-    still = np.zeros((live.MIN_POINTS, 3))
-    assert not steady.update(still, 0.0)
-    assert not steady.update(still + 0.001, live.STEADY_S / 2)
-    assert steady.update(still, live.STEADY_S + 0.01)
-    assert not steady.update(still + 0.02, 2 * live.STEADY_S), "it moved"
-    assert not steady.update(still[:10], 3 * live.STEADY_S), "gone"
+    seen = np.zeros((live.MIN_POINTS, 3))
+    assert not steady.update(seen, 0.0)
+    # the detected part of a held object shifts from frame to frame: that is no reason to wait
+    assert not steady.update(seen + 0.05, live.STEADY_S / 2)
+    assert steady.update(seen - 0.03, live.STEADY_S + 0.01)
+    assert steady.still_for(live.STEADY_S + 0.01) == pytest.approx(live.STEADY_S + 0.01)
+    assert not steady.update(seen[:10], 2 * live.STEADY_S), "gone"
+    assert steady.still_for(2 * live.STEADY_S) == 0.0, "the clock starts again"
+    assert not steady.update(seen, 2.5 * live.STEADY_S)
 
 
 class FakeHand:
@@ -178,3 +181,28 @@ def test_a_sheet_at_the_pinch_spot_is_thin_and_a_can_through_it_is_not():
     assert live.at_pinch_spot(can) >= live.PINCH_MIN_POINTS
     assert live.thickness_at_spot(can) > live.THIN_M
     assert live.thickness_at_spot(np.zeros((0, 3))) == 0.0, "nothing near the spot"
+
+
+def test_only_the_fingers_with_the_object_in_their_way_close():
+    rng = np.random.default_rng(0)
+
+    def front(r: float, c: tuple[float, float, float]) -> np.ndarray:
+        p = rng.normal(size=(20_000, 3))
+        p = r * p / np.linalg.norm(p, axis=1, keepdims=True) + c
+        return p[p[:, 0] >= c[0]]  # the half the camera sees
+
+    from inspire_teleop.planning.objects import PALM_X
+
+    # little, ring, middle
+    bottle = front(0.035, (PALM_X + 0.04, -0.005, 0.19))
+    assert live.fingers_in_reach(bottle) == (True, True, True)
+    by_middle = front(0.02, (PALM_X + 0.025, 0.02, 0.18))
+    assert live.fingers_in_reach(by_middle) == (False, True, True)
+    above = front(0.02, (PALM_X + 0.03, 0.0, 0.29))
+    assert live.fingers_in_reach(above) == (False, False, False)
+    assert live.fingers_in_reach(np.zeros((0, 3))) == (False, False, False)
+    grip = live.with_fingers_in_reach(Grip(300.0, (True, True, True), pinch_first=True), by_middle)
+    assert grip == Grip(300.0, (False, True, True), pinch_first=True)
+    none = live.with_fingers_in_reach(Grip(300.0, (True, True, True), pinch_first=True), above)
+    assert none == Grip(300.0), "only thumb and index: nothing waits for their pinch"
+    assert live.with_fingers_in_reach(Grip(120.0), bottle).extras == (True, True, True)

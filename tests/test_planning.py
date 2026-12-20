@@ -163,8 +163,13 @@ def test_an_object_in_the_open_hand_is_moved_out():
     cleared = clear_of_hand(inside)
     assert cleared is not None and open_clear(cleared)
     assert np.linalg.norm(np.subtract(cleared.pos, inside.pos)) <= 0.010 + 1e-9
-    huge = ObjectSpec("box", (0.06, 0.06, 0.06), (PALM_X + 0.07, 0.0, 0.17))
+    huge = ObjectSpec("box", (0.06, 0.06, 0.06), (PALM_X + 0.04, 0.0, 0.17))
     assert clear_of_hand(huge) is None
+    pressed = ObjectSpec("sphere", (0.02,), (PALM_X + 0.02 - 0.015, 0.0, 0.16))  # 15 mm in
+    out = clear_of_hand(pressed)
+    assert out is not None and open_clear(out), "moved out of the palm"
+    shift = np.subtract(out.pos, pressed.pos)
+    assert 0.010 < shift[0] <= 0.030 and np.allclose(shift[1:], 0)
 
 
 def test_plan_picks_a_grip_that_holds_and_refuses_what_does_not_fit():
@@ -172,7 +177,7 @@ def test_plan_picks_a_grip_that_holds_and_refuses_what_does_not_fit():
     p = plan(CAN, grips=[CAN_GRIP, OPEN_CAN_GRIP], uncertainty=fast, workers=1)
     assert p.graspable and p.best is not None
     assert p.best.grip == OPEN_CAN_GRIP and p.best.success >= 0.75
-    huge = ObjectSpec("box", (0.06, 0.06, 0.06), (PALM_X + 0.07, 0.0, 0.17))
+    huge = ObjectSpec("box", (0.06, 0.06, 0.06), (PALM_X + 0.04, 0.0, 0.17))
     refused = plan(huge, grips=[CAN_GRIP], uncertainty=fast, workers=1)
     assert not refused.graspable and not refused.fits
     far = ObjectSpec("sphere", (0.02,), (0.20, 0.0, 0.17))

@@ -11,8 +11,8 @@ calibration.json
 *.task
 *.csv
 *.mp4
-!docs/images/demo.mp4
-!docs/images/rl_grasp.mp4
+!docs/images/teleop.mp4
+!docs/images/grasp_planning.mp4
 !docs/**/*.csv
 .coverage
 .coverage.*
