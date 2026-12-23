@@ -55,6 +55,12 @@ of the hand, the MuJoCo twin tries grips on that shape and the real hand runs on
   sees it half written.
 - `docs/app.md` linked the GPU training section through a wrong relative path.
 
+### Changed
+
+- README hero order: demo videos, then Install / Documentation / Benchmarks / License, then
+  the intro paragraph, then the byline.
+- README demo table cells use `valign="top"` so both videos start at the top of the row.
+
 ## [0.18.2] - 2026-12-19
 
 Support Python 3.12 and 3.13, split the desktop app into one panel per step, test its error

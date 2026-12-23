@@ -1,28 +1,27 @@
 <div align="center">
 
-# airux-inspire-dexterous-hand-teleop
-
-### Teleoperate, collect data, train & deploy policies + grasp planning on the Inspire RH56
-
-<sub>By <a href="https://github.com/Airuxn">Airuxn</a> · CLI: <code>airux-inspire-teleop</code></sub>
-
-Webcam-based hand tracking, low-latency Modbus control, human demonstration capture for LeRobot dataset collection and imitation learning, or reinforcement learning using a calibrated MuJoCo digital twin. Trained policies are then deployed to the physical robotic hand using scene-camera perception. Additonal: Without any training, model-based grasp planning measures a presented object with a depth camera, tries grips on it in the twin and runs the succesfull grasp on the hand.
+<h1 align="center">
+airux-inspire-dexterous-hand-teleop<br>
 
 [![CI](https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/actions/workflows/ci.yml/badge.svg)](https://github.com/Airuxn/airux-inspire-dexterous-hand-teleop/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Airuxn/airux-inspire-dexterous-hand-teleop/graph/badge.svg)](https://codecov.io/gh/Airuxn/airux-inspire-dexterous-hand-teleop)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+</h1>
+
+### Teleoperate, collect data, train & deploy policies + grasp planning on the Inspire RH56
+
 <table>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <a href="docs/images/teleop.mp4">
         <img src="docs/images/teleop.webp" width="95%" alt="Inspire RH56 on a desk mirroring the operator's hand">
       </a>
       <br />
       <sub><b>Teleoperation and data collection</b> — the desk hand follows your hand through webcam and collects data</sub>
     </td>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <a href="docs/images/grasp_planning.mp4">
         <img src="docs/images/grasp_planning.webp" width="95%" alt="Model-based grasp planning on the physical Inspire hand">
       </a>
@@ -32,16 +31,18 @@ Webcam-based hand tracking, low-latency Modbus control, human demonstration capt
   </tr>
 </table>
 
+**[Install in 30 seconds](#quick-start)** · **[Documentation](#documentation)** · **[Benchmarks](#benchmarks-on-hardware)** · **[License](#license)**
+
+Webcam-based hand tracking, low-latency Modbus control, human demonstration capture for LeRobot dataset collection and imitation learning, or reinforcement learning using a calibrated MuJoCo digital twin. Trained policies are then deployed to the physical robotic hand using scene-camera perception. Additonal: Without any training, model-based grasp planning measures a presented object with a depth camera, tries grips on it in the twin and runs the succesfull grasp on the hand.
+
+<sub>By <a href="https://github.com/Airuxn">Airuxn</a> · CLI: <code>airux-inspire-teleop</code></sub>
+
 | Highlight | Result |
 | --- | --- |
 | RL grasp on the real hand | **26 / 26** on three cans, three sessions — palm camera |
 | IL grasp on the real hand | **25 / 33** with ACT |
 | Camera → motion | **215 ms** median @ 30 fps |
 | Model-based grasp planning | depth camera calibrated to the hand without a marker, twin fit **1.8 mm**; a grip that holds in the twin in **0.4–0.8 s** |
-
-<br />
-
-**[Install in 30 seconds](#quick-start)** · **[Documentation](#documentation)** · **[Benchmarks](#benchmarks-on-hardware)** · **[License](#license)**
 
 </div>
 
